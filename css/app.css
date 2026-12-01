@@ -143,8 +143,8 @@ header.top{position:relative;display:flex;align-items:center;justify-content:spa
 /* Semana */
 .week-head{display:flex;align-items:center;gap:12px}
 .week-head .mid{flex:1;min-width:0;display:grid;gap:4px}
-.week-goal{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.week-goal div{display:grid}
+.week-goal{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:14px}
+.week-goal div{display:grid;align-content:start;gap:2px;background:var(--sunk);border-radius:12px;padding:10px 12px}
 .week-goal dt{font-size:12px;color:var(--muted)}
 .week-goal dd{margin:0;font-family:var(--f-mono);font-size:17px;font-weight:500}
 .dests{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px}
@@ -312,3 +312,29 @@ svg .sel{fill:none;stroke:var(--accent);stroke-width:2}
 .set.set-lanz .in{width:72px}
 .pchart .eq-d{fill:var(--surface);stroke:var(--load);stroke-width:2}
 .leyenda-eq{display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid var(--load)}
+
+/* Pausas y vacaciones: semanas que no cuentan en el plan */
+.banner.pausa{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.banner.vuelta .chk{white-space:normal;margin-top:8px;display:flex;color:var(--ink)}
+.pausas{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pausas li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--sunk)}
+.pausas li>div{flex:1;min-width:0}
+.pz-dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted)}
+.pz-dot.vacaciones{background:var(--accent)}
+.pz-dot.lesion{background:var(--load)}
+
+/* Interacción: los botones se hunden al tocarlos y las pestañas se deslizan. Sin animaciones de más. */
+.btn,.icon-btn,.tabs button,.chip-sel{transition:transform .12s ease,background-color .15s ease,border-color .15s ease,box-shadow .15s ease,color .15s ease}
+.btn:active:not(:disabled),.icon-btn:active:not(:disabled),.tabs button:active{transform:scale(.97)}
+.btn.primary:hover{box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 22%,transparent)}
+.btn.ghost:hover{color:var(--ink);background:var(--sunk)}
+.btn:disabled{opacity:.45;cursor:default}
+.icon-btn:hover:not(:disabled){border-color:var(--muted)}
+/* En pantallas táctiles, todo lo que se toca mide al menos 44 px */
+@media (pointer:coarse){.btn,.btn.small{min-height:44px}.icon-btn{width:44px;height:44px}.tabs button{min-height:40px}}
+/* Una sola entrada al abrir la app: el contenido sube apenas. No se repite al navegar. */
+.entra>*{animation:entra .5s cubic-bezier(.2,.7,.2,1) both}
+.entra>*:nth-child(2){animation-delay:.05s}.entra>*:nth-child(3){animation-delay:.1s}.entra>*:nth-child(n+4){animation-delay:.15s}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.entra>*{animation:none}.btn,.icon-btn,.tabs button,.chip-sel{transition:none}.btn:active,.icon-btn:active,.tabs button:active{transform:none}}
+.pz-prev{padding:12px 14px;border-radius:12px;background:var(--sunk);font-size:14px}

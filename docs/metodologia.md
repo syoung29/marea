@@ -106,6 +106,29 @@ Hay cuatro mecanismos, de más rápido a más lento:
 - Los saltos mejoran más lento que la fuerza. La hipertrofia mejora poco los saltos.
 - Después del primer ciclo, la tasa se mezcla mitad y mitad con lo que mejoraste de verdad en el ciclo anterior.
 
+## 7. Pausas, vacaciones y lesiones
+
+**Cómo se guardan** (`cortesDe()`, `semanaDelPlan()`, `lunesDeSemana()` en `motor.js`):
+- Una pausa es un hueco en el calendario: desde un lunes, una cantidad de semanas (1 a 8) y un motivo (vacaciones, lesión o sin entrenar).
+- Las semanas de pausa no cuentan en el plan. El plan se corre y retomás con la misma semana en la que estabas.
+- Los registros se guardan por semana del plan, no por fecha, así que una pausa nunca los mueve ni los pisa.
+- Se pueden cargar a futuro (las vacaciones de enero) o desde una semana que ya pasó.
+- Si el ciclo va hacia una competencia, la fecha no se mueve: las semanas de pausa se descuentan y el ciclo se acorta.
+
+**Seguir o empezar de nuevo** (`recomendarVuelta()`):
+- La fuerza máxima se mantiene bastante bien durante unas 3 semanas sin entrenar. Desde ahí empieza a caer, y la capacidad de tolerar volumen cae antes.
+- **1 semana:** seguís donde quedaste, sin cambios.
+- **2 o 3 semanas:** seguís donde quedaste, y la primera semana de vuelta se convierte en descarga.
+- **4 semanas o más:** conviene un ciclo nuevo que empiece de acumulación. Si ya completaste algún bloque de carga y descarga, las marcas que lograste quedan; si no llegaste a completar uno, el ciclo empieza de nuevo.
+- **Si estabas en la fase final** (pico o test): conviene un ciclo nuevo, porque después de una pausa no se llega bien al pico.
+- **Con lesión de 3 semanas o más, o cualquier pausa de 4 o más:** te ofrece bajar tus 1RM un 5% para la vuelta.
+- **Con lesión:** te recuerda volver con lo que no duela y con saltos de intensidad baja las primeras semanas.
+
+**Cuándo decide:**
+- Al cargar la pausa, ves con qué semana volvés y qué conviene.
+- Al volver de una pausa de 2 semanas o más, la app te pregunta si seguís o arrancás un ciclo nuevo, durante las dos semanas siguientes.
+- El ciclo nuevo arranca ese mismo lunes, con tus marcas actuales (o un 5% menos) precargadas para que las corrijas.
+
 ## Lo que todavía no tiene en cuenta
 
 - La edad y el sexo más allá de las referencias de fuerza relativa.
@@ -125,5 +148,7 @@ Hay cuatro mecanismos, de más rápido a más lento:
 - van der Horst N et al. The preventive effect of the Nordic hamstring exercise on hamstring injuries in amateur soccer players. *American Journal of Sports Medicine*, 2015.
 - Harøy J et al. The Adductor Strengthening Programme prevents groin problems among male football players. *British Journal of Sports Medicine*, 2019.
 - Bell L et al. Integrating deloading into strength and physique sports training programmes: an international Delphi consensus approach. *Sports Medicine – Open*, 2023.
+- Bosquet L et al. Effect of training cessation on muscular performance: a meta-analysis. *Scandinavian Journal of Medicine & Science in Sports*, 2013.
+- McMaster DT et al. The development, retention and decay rates of strength and power in elite rugby union, rugby league and American football. *Sports Medicine*, 2013.
 
 Las cifras concretas (referencias de fuerza, tasas de mejora, umbrales de 90% y 95%) son decisiones de diseño de Marea a partir de estos principios, no valores sacados de un estudio puntual. Se pueden calibrar con el uso.

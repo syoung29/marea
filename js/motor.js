@@ -1,6 +1,6 @@
 // Motor de periodización y de comparación entre lo planeado y lo registrado.
 // No toca el DOM: recibe datos y devuelve datos.
-import { r25, lunes, parse, fmt } from './util.js';
+import { r25, lunes, parse, fmt, addD } from './util.js';
 import { ejDe, MARCAS, SALTOS } from './ejercicios.js';
 
 export const ENFOQUES = { fuerza: 'Fuerza (powerlifting)', hipertrofia: 'Hipertrofia', potencia: 'Potencia y pliometría', mixto: 'Mixto: fuerza + saltos' };
@@ -91,7 +91,9 @@ export function generar(cy, ciclos = []) {
     while (rest-- > 0) { let best = desde, bd = -1e9; for (let i = desde; i < F; i++) { const d = fases[i].w / ws * M - cnt[i]; if (d > bd) { bd = d; best = i; } } cnt[best]++; }
   };
   if (cy.comp) {
-    const W = Math.floor((lunes(parse(cy.comp.fecha)) - parse(cy.inicio)) / (7 * 864e5)) + 1;
+    // Semanas hasta la competencia, sin contar las de pausa (vacaciones, lesión…)
+    const calComp = Math.floor((lunes(parse(cy.comp.fecha)) - parse(cy.inicio)) / MS7);
+    const W = calComp + 1 - cortesDe(cy).filter(c => c.d <= calComp).reduce((a, c) => a + Math.min(c.semanas, calComp + 1 - c.d), 0);
     while (Lb > 2 && Math.floor(W / (Lb + 1)) < F) Lb--;
     const M = Math.max(1, Math.floor(W / (Lb + 1))), desde = Math.max(0, F - M);
     reparto(M, desde);
@@ -411,4 +413,46 @@ export function revisarRutina(plan, rutina, objetivos = []) {
   });
   if (pot && !rutina.some(s => s.items.some(it => ['nordico', 'copenhague'].includes(it.e)))) msgs.push({ cls: 'info', t: 'Para saltar y correr seguido, el curl nórdico y la plancha Copenhague bajan el riesgo de lesiones de isquios y aductores.' });
   return { series, contactos, msgs };
+}
+
+/* ---------- Pausas: vacaciones, lesión, semanas sin entrenar ---------- */
+const MS7 = 7 * 864e5;
+// Una pausa = semanas del calendario en las que el plan no avanza. Se guardan como {desde (lunes), semanas, motivo}.
+export function cortesDe(cy) {
+  const ini = parse(cy.inicio);
+  return (cy.cortes || []).map(c => ({ ...c, d: Math.round((lunes(parse(c.desde)) - ini) / MS7) }))
+    .filter(c => c.d >= 0 && c.semanas > 0).sort((a, b) => a.d - b.d);
+}
+// Semana del plan para una fecha: semanas desde el inicio menos las de pausa ya pasadas.
+// Si la fecha cae en una pausa, devuelve la semana que se retoma al volver y la pausa.
+export function semanaDelPlan(cy, fecha) {
+  const cal = Math.floor((lunes(fecha) - parse(cy.inicio)) / MS7); let acc = 0;
+  for (const c of cortesDe(cy)) {
+    if (cal < c.d) break;
+    if (cal < c.d + c.semanas) return { raw: c.d - acc, pausa: c };
+    acc += c.semanas;
+  }
+  return { raw: cal - acc, pausa: null };
+}
+// Lunes del calendario en que cae una semana del plan (corrida por las pausas anteriores)
+export function lunesDeSemana(cy, wi) {
+  let acc = 0;
+  for (const c of cortesDe(cy)) { if (wi >= c.d - acc) acc += c.semanas; else break; }
+  return addD(parse(cy.inicio), (wi + acc) * 7);
+}
+// Qué conviene al volver de una pausa. Base: con 2–3 semanas sin entrenar la fuerza se mantiene casi entera;
+// desde unas 4 se pierde algo de fuerza y, sobre todo, de tolerancia al volumen (desentrenamiento).
+export function recomendarVuelta(plan, semanas, idx, motivo) {
+  const w = plan.weeks[Math.min(idx, plan.weeks.length - 1)], ultima = plan.fases.length > 1 && w && w.fase === plan.fases.length - 1;
+  const bloques = plan.blocks.filter(b => b.start + b.len <= idx).length, lesion = motivo === 'lesion';
+  const bajar = (lesion && semanas >= 3) || semanas >= 4;
+  const extra = lesion ? ' Por la lesión: volvé con lo que no duela, y los saltos de intensidad baja las primeras semanas.' : '';
+  if (idx >= plan.weeks.length) return { opcion: 'nuevo', bajar, txt: 'Ya estabas al final del ciclo: al volver conviene arrancar uno nuevo.' + extra };
+  if (semanas <= 1) return { opcion: 'seguir', bajar: false, txt: 'Una semana sin entrenar no te hace perder fuerza: seguís donde quedaste.' + extra };
+  if (ultima) return { opcion: 'nuevo', bajar, txt: 'Estabas en la fase final (pico y test). Después de una pausa no se llega al pico: conviene un ciclo nuevo que vuelva a construir.' + extra };
+  if (semanas <= 3) return { opcion: 'seguir', bajar, txt: `Con ${semanas} semanas la fuerza se mantiene casi entera. Volvés con una semana liviana y seguís donde quedaste.` + extra };
+  return {
+    opcion: 'nuevo', bajar, txt: (bloques ? `Con ${semanas} semanas se pierde algo de fuerza y de tolerancia al trabajo. Ya completaste ${bloques} bloque${bloques > 1 ? 's' : ''}: tus marcas quedan, y un ciclo nuevo arranca de acumulación para volver a construir.`
+      : `Con ${semanas} semanas y menos de un bloque hecho, conviene empezar el ciclo de nuevo.`) + extra
+  };
 }

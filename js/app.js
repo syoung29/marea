@@ -3,7 +3,8 @@ import { $, $$, esc, r25, clone, iso, parse, lunes, addD, fd, fmt, nid } from '.
 import { GRUPOS, TIPOS, MARCAS, SALTOS, EXTRA_GRUPO, ejDe, todos, registrarPropios, alternativas, EQUIPO, disponible } from './ejercicios.js';
 import {
   ENFOQUES, NIVEL, generar, elegirComp, proyeccion, veredicto, objetivoEj, rpeTxt, rendimientoSemana, veredictoSemana,
-  sugerirDescarga, records, puntosLift, puntosSalto, cambios, promedioGrupo, ultimaEntrada, mejorSerie, proyeccionAjustada, ajustesBaja, rol, ROLES, revisarRutina, semanasCarga
+  sugerirDescarga, records, puntosLift, puntosSalto, cambios, promedioGrupo, ultimaEntrada, mejorSerie, proyeccionAjustada, ajustesBaja, rol, ROLES, revisarRutina, semanasCarga,
+  cortesDe, semanaDelPlan, lunesDeSemana, recomendarVuelta
 } from './motor.js';
 import { kilo, escena, act, decir, conectarKilo, iniciarMascotas, rodarEscena, vueltaDisco, REDUCE } from './mascotas.js';
 
@@ -225,9 +226,40 @@ function persist() {
 function usarPerfil(id) { persist(); cargarPerfil(id); }
 const activo = () => state.ciclos[state.ciclos.length - 1];
 const planDe = cy => generar(cy, state.ciclos);
+// Semana del plan en la que estás hoy. Las pausas (vacaciones, lesión) no cuentan: durante una pausa, «raw» es la semana con la que retomás.
 function semanaActual(cy, plan) {
-  const d = Math.floor((lunes(new Date()) - parse(cy.inicio)) / (7 * 864e5));
-  return { raw: d, c: Math.max(0, Math.min(plan.weeks.length - 1, d)) };
+  const { raw, pausa } = semanaDelPlan(cy, new Date());
+  return { raw, pausa, c: Math.max(0, Math.min(plan.weeks.length - 1, raw)) };
+}
+const MOTIVOS = { vacaciones: 'Vacaciones', lesion: 'Lesión', otro: 'Sin entrenar' };
+const finCiclo = (cy, N) => addD(lunesDeSemana(cy, N - 1), 6);
+const finCorte = c => addD(lunes(parse(c.desde)), c.semanas * 7 - 1);
+const idxCorte = (cy, c) => semanaDelPlan(cy, parse(c.desde)).raw;
+const semCal = (cy, d) => Math.floor((lunes(d) - parse(cy.inicio)) / (7 * 864e5));
+// Volviste de una pausa de 2 semanas o más y todavía no decidiste cómo seguir (se ofrece durante las dos semanas siguientes)
+function vueltaPendiente(cy) {
+  const cal = semCal(cy, new Date());
+  const c = cortesDe(cy).find(c => c.semanas >= 2 && !c.decision && cal >= c.d + c.semanas && cal <= c.d + c.semanas + 1);
+  return c ? cy.cortes.find(x => x.id === c.id) : null;
+}
+function vueltaHTML(plan, cy, vu) {
+  const rec = recomendarVuelta(plan, vu.semanas, idxCorte(cy, vu), vu.motivo), nuevo = rec.opcion === 'nuevo';
+  return `<div class="banner rec vuelta"><span><b>¡Volviste! ${vu.semanas} semanas sin entrenar.</b> ${esc(rec.txt)}
+    ${rec.bajar ? `<label class="chk"><input type="checkbox" id="vBajar" checked> Bajar mis 1RM un 5% para volver sin pasarme</label>` : ''}</span>
+    <span class="row"><button class="btn small ${nuevo ? 'primary' : ''}" data-act="vueltaNuevo" data-id="${vu.id}">Arrancar un ciclo nuevo</button><button class="btn small ${nuevo ? '' : 'primary'}" data-act="vueltaSeguir" data-id="${vu.id}">Seguir este ciclo</button></span></div>`;
+}
+// Plan: pausas cargadas (vacaciones, lesión, semanas sin entrenar) y botón para agregar
+function pausasHTML(plan, cy) {
+  const cs = cortesDe(cy), hoy = semCal(cy, new Date());
+  return `<section class="card" aria-labelledby="pz-t"><div class="row" style="justify-content:space-between;align-items:flex-start">
+    <div><div class="eyebrow">Pausas y vacaciones</div><h2 id="pz-t" style="margin:4px 0 6px">Semanas sin entrenar</h2></div>
+    <button class="btn small primary" data-act="pausar">Agregar una pausa</button></div>
+    <p class="note" style="margin-bottom:${cs.length ? 12 : 0}px">Cargá vacaciones o una lesión, aunque sea a futuro. El plan se corre esas semanas y retomás donde lo dejaste; tus registros no se tocan.</p>
+    ${cs.length ? `<ul class="pausas">${cs.map(c => {
+      const pasada = hoy >= c.d + c.semanas, ahora = hoy >= c.d && !pasada;
+      return `<li><span class="pz-dot ${c.motivo}"></span><div><b>${MOTIVOS[c.motivo] || 'Pausa'}</b> <span class="note">· ${c.semanas} semana${c.semanas > 1 ? 's' : ''}${ahora ? ' · ahora' : pasada ? ' · ya pasó' : ''}</span><div class="note num">${fd(parse(c.desde))} – ${fd(finCorte(c))} · retomás con la semana ${idxCorte(cy, c) + 1}</div></div>
+        ${pasada ? '' : `<button class="btn small ghost" data-act="borrarCorte" data-id="${c.id}" aria-label="Quitar la pausa del ${fd(parse(c.desde))}">Quitar</button>`}</li>`;
+    }).join('')}</ul>` : ''}</section>`;
 }
 
 /* ================= RENDER ================= */
@@ -248,6 +280,8 @@ function render() {
   const html = { semana: renderSemana, progreso: renderProgreso, plan: renderPlan, rutina: renderRutina, dev: renderDev }[ui.tab](plan, cy, raw, c);
   $('#main').innerHTML = (ui.versionNueva ? `<div class="banner rec"><span><b>Hay una versión nueva de Marea.</b> Actualizá cuando termines lo que estás cargando.</span><button class="btn small primary" data-act="actualizarApp">Actualizar</button></div>` : '')
     + (state.ejemplo ? `<div class="banner"><span><b>Estás viendo un ejemplo</b> con entrenamientos ya cargados.</span><button class="btn small primary" data-act="onb">Crear mi plan</button></div>` : '') + html;
+  // Una sola entrada animada, al abrir la app
+  if (!ui.entro) { ui.entro = true; const m = $('#main'); m.classList.add('entra'); setTimeout(() => m.classList.remove('entra'), 900); }
   setSave();
   const w = plan.weeks[c];
   conectarKilo(state.ejemplo ? ['Esto es un ejemplo. Cuando quieras, armamos el tuyo.'] : TIPS[w.tipo]);
@@ -271,15 +305,16 @@ const TIPS = {
 /* ---------- Semana ---------- */
 function renderSemana(plan, cy, raw, c) {
   const N = plan.weeks.length, wi = ui.wk, w = plan.weeks[wi], f = plan.fases[w.fase], ini = parse(cy.inicio), wc = plan.weeks[c];
+  const pz = state.ejemplo ? null : semanaActual(cy, plan).pausa, vu = state.ejemplo ? null : vueltaPendiente(cy), lw = lunesDeSemana(cy, wi);
   const h = new Date().getHours(), nom = state.ejemplo ? '' : (state.perfil.nombre || '');
-  const sub = raw < 0 ? `Arrancás el ${fd(ini)}. Ya podés mirar la semana 1.` : raw >= N ? 'Terminaste el ciclo. Cerralo en Plan para arrancar el próximo.' : `Semana ${c + 1} de ${N} · ${tipoTxt(plan, wc)} · ${plan.fases[wc.fase].n}`;
+  const sub = pz ? `${MOTIVOS[pz.motivo] || 'Pausa'} hasta el ${fd(finCorte(pz))} · retomás con la semana ${c + 1}` : raw < 0 ? `Arrancás el ${fd(ini)}. Ya podés mirar la semana 1.` : raw >= N ? 'Terminaste el ciclo. Cerralo en Plan para arrancar el próximo.' : `Semana ${c + 1} de ${N} · ${tipoTxt(plan, wc)} · ${plan.fases[wc.fase].n}`;
   const ver = veredictoSemana(plan, cy, wi), sug = sugerirDescarga(plan, cy, wi) && !(cy.overrides || {})[wi + 1];
   const recs = records(plan, cy).filter(r => !ui.descartados.has(r.k + r.v));
   const bajas = state.ejemplo ? [] : ajustesBaja(plan, cy, c).filter(r => !ui.descartados.has('b' + r.k + r.v));
   const logs = (cy.logs || {})[wi] || {}, hechos = state.rutina.filter(s => logs[s.id]).length;
   // La semana actual y las que vienen se pueden convertir en descarga; la actual, además, se puede pausar si no entrenaste
   const editable = wi >= c || raw < 0, ov = (cy.overrides || {})[wi];
-  const pausable = !state.ejemplo && wi === c && raw >= 0 && raw < N && !hechos;
+  const pausable = !state.ejemplo && !pz && wi === c && raw >= 0 && raw < N && !hechos;
   const pausaHoy = (cy.pausas || []).includes(iso(lunes(new Date())));
   let goal;
   if (w.tipo === 'descarga') goal = [['Series', `${w.sets} por ejercicio`, ''], ['Intensidad', `~${Math.round(w.int)}% 1RM`, 'intensidad'], ['RPE', '6', 'rpe']];
@@ -291,14 +326,16 @@ function renderSemana(plan, cy, raw, c) {
   ${haciaDonde(plan, cy)}
   ${recs.length ? `<div class="banner rec"><span>Con lo que cargaste, subió tu 1RM estimado: ${recs.map(r => `<b>${esc(corto(r.k))}</b> <span class="num">${plan.p.rm[r.k] > 0 ? fmt(plan.p.rm[r.k], 'kg') + ' → ' : ''}${fmt(r.v, 'kg')}</span>`).join(' · ')}. ¿Lo actualizo? Las cargas sugeridas se recalculan.</span><span class="row"><button class="btn small ghost" data-act="descartar" data-id="${recs.map(r => r.k + r.v).join(',')}">Ahora no</button><button class="btn small primary" data-act="usarRM" data-rs="${recs.map(r => r.k + ':' + r.v).join(',')}">Actualizar</button></span></div>` : ''}
   ${bajas.length ? `<div class="banner warn"><span>En tus últimas semanas de carga quedaste por debajo de lo planeado en ${bajas.map(r => `<b>${esc(corto(r.k))}</b> <span class="num">${fmt(plan.p.rm[r.k], 'kg')} → ${fmt(r.v, 'kg')}</span>`).join(' · ')}. ¿Ajusto tu 1RM? Las cargas quedan alcanzables y la proyección se recalcula.</span><span class="row"><button class="btn small ghost" data-act="descartar" data-id="${bajas.map(r => 'b' + r.k + r.v).join(',')}">Ahora no</button><button class="btn small primary" data-act="usarRM" data-rs="${bajas.map(r => r.k + ':' + r.v).join(',')}">Ajustar</button></span></div>` : ''}
+  ${pz ? `<div class="banner pausa"><span><b>${pz.motivo === 'lesion' ? 'Estás recuperándote.' : pz.motivo === 'vacaciones' ? 'Estás de vacaciones.' : 'Estás en pausa.'}</b> El plan te espera: el lunes ${fd(addD(finCorte(pz), 1))} retomás con la semana ${c + 1}${(cy.overrides || {})[c] ? ', liviana para volver' : ''}.${pz.motivo === 'lesion' ? ' Mientras tanto podés entrenar lo que no duela, sin cargarlo.' : ''}</span><button class="btn small" data-act="volviAntes" data-id="${pz.id}">Volví antes</button></div>` : ''}
+  ${vu ? vueltaHTML(plan, cy, vu) : ''}
   ${pausaHoy && !state.ejemplo ? `<div class="banner"><span><b>Esta semana está en pausa.</b> El plan sigue el lunes ${fd(addD(lunes(new Date()), 7))} donde lo dejaste. Si al final entrenás, deshacela.</span><button class="btn small" data-act="despausar">Deshacer la pausa</button></div>` : ''}
   ${sug ? `<div class="banner warn"><span>Esta semana quedaste por debajo de lo planeado. Conviene <b>adelantar la descarga a la semana ${wi + 2}</b>.</span><button class="btn small" data-act="adelantar" data-i="${wi + 1}">Adelantar descarga</button></div>` : ''}
   <section class="card" aria-label="Semana seleccionada">
     <div class="week-head">
       <button class="icon-btn" data-act="wk" data-d="-1" ${wi === 0 ? 'disabled' : ''} aria-label="Semana anterior">‹</button>
       <div class="mid">
-        <div class="row" style="gap:8px"><h2>Semana ${wi + 1} de ${N}</h2><span class="pill ${w.tipo}">${tipoTxt(plan, w)}</span>${w.tipo === 'descarga' ? ay('descarga') : ''}${wi === c && raw >= 0 && raw < N ? '<span class="note">esta semana</span>' : ''}</div>
-        <span class="note">${esc(f.n)} · ${fd(addD(ini, wi * 7))} – ${fd(addD(ini, wi * 7 + 6))} · ${hechos} de ${state.rutina.length} entrenamientos cargados</span>
+        <div class="row" style="gap:8px"><h2>Semana ${wi + 1} de ${N}</h2><span class="pill ${w.tipo}">${tipoTxt(plan, w)}</span>${w.tipo === 'descarga' ? ay('descarga') : ''}${wi === c && raw >= 0 && raw < N ? `<span class="note">${pz ? 'al volver' : 'esta semana'}</span>` : ''}</div>
+        <span class="note">${esc(f.n)} · ${fd(lw)} – ${fd(addD(lw, 6))} · ${hechos} de ${state.rutina.length} entrenamientos cargados</span>
       </div>
       <button class="icon-btn" data-act="wk" data-d="1" ${wi === N - 1 ? 'disabled' : ''} aria-label="Semana siguiente">›</button>
     </div>
@@ -307,7 +344,7 @@ function renderSemana(plan, cy, raw, c) {
       ${ver ? `<span class="tag ${ver.cls}">${ver.txt}</span>` : `<span class="note">${hechos ? 'Esta semana no tiene comparación con el plan.' : 'Cuando cargues entrenamientos, te muestro cómo vas contra lo planeado.'}</span>`}
       <span class="row" style="gap:6px">
       ${editable && w.tipo !== 'test' && !state.ejemplo && (ov || w.tipo === 'carga') ? `<button class="btn small ghost" data-act="toggleDes" data-i="${wi}">${ov ? 'Volver a semana de carga' : 'Convertir en descarga'}</button>` : ''}
-      ${pausable && !pausaHoy ? '<button class="btn small ghost" data-act="pausar">No puedo entrenar esta semana</button>' : ''}
+      ${pausable && !pausaHoy ? '<button class="btn small ghost" data-act="pausar" data-m="otro">No puedo entrenar esta semana</button>' : ''}
       </span>
     </div>
   </section>
@@ -319,7 +356,7 @@ function haciaDonde(plan, cy) {
   // Primero lo que elegiste mejorar; después todo lo que cargaste con marca inicial (o con «No sé»)
   const metas = ejObj.map(o => o.clave).filter(k => MARCAS.includes(k) || SALTOS.includes(k));
   const keys = [...new Set([...metas, ...MARCAS.filter(k => plan.p.rm[k] > 0 || plan.p.nose[k]), ...SALTOS.filter(k => plan.p.salto[k] > 0 || plan.p.nose[k])])];
-  const fin = addD(parse(cy.inicio), plan.weeks.length * 7 - 1);
+  const fin = finCiclo(cy, plan.weeks.length);
   const items = keys.map(k => {
     const isJ = SALTOS.includes(k), unit = isJ ? 'cm' : 'kg', pr = proyeccionAjustada(plan, cy, k), goal = (ejObj.find(o => o.clave === k) || {}).objetivo || 0;
     const start = (cy.inicioRM || {})[k] || 0, pts = isJ ? puntosSalto(cy, k) : puntosLift(plan, cy, k), now = pts.length ? Math.max(...pts.map(p => p.v)) : start;
@@ -519,7 +556,7 @@ function renderPlan(plan, cy, raw, c) {
     : [['Intensidad', `${Math.round(sw.int)}% 1RM`], ['Esquema', `${sw.sets} × ${sw.reps}`], ['RPE', sw.tipo === 'descarga' ? '6' : rpeTxt(sw)]];
   if (sw.plyo) det.push(['Saltos', `${sw.plyo.c} contactos`]);
   return `<section class="card"><div class="kilo-edge">${kilo('', plan.weeks[c].tipo === 'descarga' ? 'sleep' : plan.weeks[c].tipo === 'test' ? 'focus' : 'happy')}</div><div class="eyebrow">Ciclo ${state.ciclos.length} · ${esc(ENFOQUES[p.enfoque])}</div>
-    <h2 style="font-size:22px;margin:4px 0 14px">${N} semanas · ${fd(ini)} – ${fd(addD(ini, N * 7 - 1))}</h2>
+    <h2 style="font-size:22px;margin:4px 0 14px">${N} semanas · ${fd(ini)} – ${fd(finCiclo(cy, N))}</h2>
     <div class="cols">
       <dl class="meta-list">
         <div><dt>Ritmo ${ay('bloque')}</dt><dd>${state.ejemplo ? `${plan.L} semanas de carga + 1 de descarga` : `<select class="in in-sm" id="ritmo" aria-label="Semanas de carga por bloque">${[[0, `Automático (${semanasCarga(plan.nivel, p.recuperacion, (p.prefs || {}).deporteDias || 0)} + 1)`], ...[2, 3, 4, 5, 6].map(x => [x, `${x} de carga + 1 de descarga`])].map(([v, t]) => `<option value="${v}" ${(p.carga || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</dd></div>
@@ -538,13 +575,14 @@ function renderPlan(plan, cy, raw, c) {
       <button class="btn" data-act="coach">Compartir con mi entrenador</button>
       ${state.ejemplo ? '' : `<button class="btn ${raw >= N - 1 ? 'primary' : ''}" data-act="cerrar">Cerrar ciclo y empezar otro</button>`}
     </div></section>
+  ${state.ejemplo ? '' : pausasHTML(plan, cy)}
   <section class="card">
     <div class="chart-head"><div><div class="eyebrow">La marea del ciclo</div><h2>Cómo se reparte el trabajo semana a semana</h2></div>
       <div class="legend"><span><b style="background:var(--load)"></b>Carga</span><span><b style="background:var(--deload)"></b>Descarga</span><span><b style="background:var(--test)"></b>Test / competencia</span><span><b style="background:transparent;border:1.5px solid var(--ink);border-radius:50%"></b>Intensidad</span></div></div>
     <p class="note" style="margin-bottom:10px">Arriba, las fases del ciclo. Cada <b style="color:var(--ink)">barra</b> es cuánto trabajo toca esa semana ${ay('trabajo')} y cada <b style="color:var(--ink)">punto</b> qué tan pesado es, en % de tu 1RM ${ay('intensidad')}. Tocá una semana para ver qué tiene.</p>
     <div class="chart-wrap"><div class="chart-inner">${chart(plan, raw >= 0 && raw < N ? c : -1, raw, si)}</div></div>
     <div class="plan-sel" role="status">
-      <div class="row" style="gap:8px"><b>Semana ${si + 1}</b><span class="pill ${sw.tipo}">${tipoTxt(plan, sw)}</span><span class="note">${esc(sf.n)} · ${fd(addD(ini, si * 7))} – ${fd(addD(ini, si * 7 + 6))}${si === c && raw >= 0 && raw < N ? ' · esta semana' : ''}</span></div>
+      <div class="row" style="gap:8px"><b>Semana ${si + 1}</b><span class="pill ${sw.tipo}">${tipoTxt(plan, sw)}</span><span class="note">${esc(sf.n)} · ${fd(lunesDeSemana(cy, si))} – ${fd(addD(lunesDeSemana(cy, si), 6))}${si === c && raw >= 0 && raw < N ? ' · esta semana' : ''}</span></div>
       <dl class="week-goal" style="margin-top:10px">${det.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
       <div><button class="btn small" data-act="irSemana" data-i="${si}">Ver los entrenamientos de esta semana</button></div>
     </div>
@@ -573,7 +611,7 @@ function recordatorios() {
   const dias = $$('input[name="diaRec"]:checked').map(c => c.value), hora = $('#recHora').value || '18:00', err = $('#recErr');
   if (!dias.length) { err.textContent = 'Elegí al menos un día.'; err.hidden = false; return; }
   err.hidden = true; state.recordatorio = { dias, hora }; persist();
-  const cy = activo(), plan = planDe(cy), ini = parse(cy.inicio), fin = addD(ini, plan.weeks.length * 7 - 1);
+  const cy = activo(), plan = planDe(cy), ini = parse(cy.inicio), fin = finCiclo(cy, plan.weeks.length);
   const num = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 }, pad = x => String(x).padStart(2, '0'), [h, m] = hora.split(':').map(Number);
   let d0 = new Date(Math.max(lunes(new Date()), ini)); while (!dias.some(x => num[x] === d0.getDay())) d0 = addD(d0, 1);
   const fecha = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, ahora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
@@ -949,19 +987,23 @@ function guardarPerfil() {
   if (!(p.peso > 0)) { const err = $('#fErr'); err.textContent = 'Falta tu peso corporal: lo uso para estimar tu nivel.'; err.hidden = false; return; }
   const objetivos = leerObjetivos();
   state.perfil = p; state.objetivos = objetivos;
-  if ($('#f-regen').checked) { const cy = activo(); cy.snap = clone({ perfil: p, objetivos }); cy.overrides = {}; cy.comp = elegirComp(p, parse(cy.inicio)); }
+  if ($('#f-regen').checked) { const cy = activo(); cy.snap = clone({ perfil: p, objetivos }); cy.overrides = {}; (cy.cortes || []).forEach(c => { if (c.ov != null) cy.overrides[c.ov] = 'descarga'; }); cy.comp = elegirComp(p, parse(cy.inicio)); }
   if (state.rutinaModo === 'auto') state.rutina = rutinaBase(p, objetivos);
   closeModal(); persist(); render();
 }
-function modalCerrar() {
+// vu: viene de una pausa larga. Las marcas se precargan con las actuales (o un 5% menos) y el ciclo nuevo arranca este lunes.
+function modalCerrar(vu) {
   const p = state.perfil, cy = activo(), plan = planDe(cy), recs = Object.fromEntries(records(plan, cy).map(r => [r.k, r.v]));
-  const pr = k => proyeccion(plan, k);
-  openModal(`<h2 style="font-size:20px">Cerrar ciclo ${state.ciclos.length}</h2>
-  <p class="note">Anotá las marcas de tu test. Precargué lo mejor que registraste o la proyección: cambialo por lo que hiciste de verdad.</p>
+  const pr = k => proyeccion(plan, k), f = vu && vu.bajar ? 0.95 : 1;
+  ui.vuelta = vu || null;
+  const rmIni = k => vu ? (p.rm[k] > 0 ? r25(p.rm[k] * f) : '') : recs[k] || (pr(k) ? r25(pr(k).proj) : '');
+  const saltoIni = k => vu ? p.salto[k] : Math.round(pr(k).proj);
+  openModal(`<h2 style="font-size:20px">${vu ? 'Ciclo nuevo después de la pausa' : `Cerrar ciclo ${state.ciclos.length}`}</h2>
+  <p class="note">${vu ? `Arranca este lunes, ${fd(lunes(new Date()))}, desde acumulación. Precargué tus marcas${f < 1 ? ' con un 5% menos' : ''}: si ya sabés cómo estás, cambialas.` : 'Anotá las marcas de tu test. Precargué lo mejor que registraste o la proyección: cambialo por lo que hiciste de verdad.'}</p>
   <form id="fCerrar" style="display:grid;gap:20px" novalidate>
-   <fieldset><legend>Marcas nuevas</legend><div class="fgrid">
-    ${MARCAS.filter(k => p.rm[k] > 0 || recs[k]).map(k => num('c-' + k, marcaLbl(k)[0], recs[k] || (pr(k) ? r25(pr(k).proj) : ''), 2.5, marcaLbl(k)[1])).join('')}
-    ${SALTOS.filter(k => p.salto[k] > 0).map(k => num('c-' + k, nombreDe(k), Math.round(pr(k).proj), 1, 'cm')).join('')}</div></fieldset>
+   <fieldset><legend>${vu ? 'Tus marcas para volver' : 'Marcas nuevas'}</legend><div class="fgrid">
+    ${MARCAS.filter(k => p.rm[k] > 0 || recs[k]).map(k => num('c-' + k, marcaLbl(k)[0], rmIni(k), 2.5, marcaLbl(k)[1])).join('')}
+    ${SALTOS.filter(k => p.salto[k] > 0).map(k => num('c-' + k, nombreDe(k), saltoIni(k), 1, 'cm')).join('')}</div></fieldset>
    <fieldset><legend>Próximo ciclo</legend><div class="fgrid">
     ${sel('c-enfoque', 'Enfoque', Object.entries(ENFOQUES), p.enfoque)}
     ${sel('c-dur', 'Duración', [8, 10, 12, 16, 20, 24].map(x => [x, x + ' semanas']), p.duracion)}</div></fieldset>
@@ -974,10 +1016,45 @@ function cerrarCiclo() {
   SALTOS.forEach(k => { const el = $('#c-' + k); if (el && +el.value > 0) { np.salto[k] = +el.value; np.nose[k] = false; } });
   np.enfoque = $('#c-enfoque').value; np.duracion = +$('#c-dur').value;
   cy.cierre = { fecha: iso(new Date()), semanas: plan.weeks.length, antes, despues: { ...np.rm, ...np.salto } };
-  const hoy = lunes(new Date()), inicio = new Date().getDay() === 1 ? hoy : addD(hoy, 7);
+  const hoy = lunes(new Date()), inicio = ui.vuelta || new Date().getDay() === 1 ? hoy : addD(hoy, 7);
+  if (ui.vuelta) { const c = (cy.cortes || []).find(x => x.id === ui.vuelta.id); if (c) c.decision = 'nuevo'; ui.vuelta = null; }
   state.perfil = np; state.ciclos.push(nuevoCiclo(np, state.objetivos, inicio));
   if (state.rutinaModo === 'auto') state.rutina = rutinaBase(np, state.objetivos);
   ui.wk = null; ui.tab = 'semana'; closeModal(); persist(); render();
+}
+// Agregar una pausa: motivo, desde qué semana y cuántas. Muestra en vivo con qué semana volvés y qué conviene hacer.
+function modalPausa(motivo = 'vacaciones') {
+  const cy = activo(), hoy = iso(lunes(new Date()));
+  openModal(`<h2 style="font-size:20px">Agregar una pausa</h2>
+   <p class="note">Vacaciones, una lesión o semanas en las que sabés que no vas a poder. Esas semanas no cuentan: el plan se corre y retomás donde lo dejaste.</p>
+   <div class="fgrid" style="margin-top:14px">
+     ${sel('pz-motivo', 'Motivo', Object.entries(MOTIVOS), motivo)}
+     <label class="f">Desde la semana del<input type="date" id="pz-desde" value="${hoy > cy.inicio ? hoy : cy.inicio}" min="${cy.inicio}"></label>
+     ${sel('pz-sem', 'Cuántas semanas', [1, 2, 3, 4, 5, 6, 7, 8].map(x => [x, x + (x > 1 ? ' semanas' : ' semana')]), 1)}
+   </div>
+   <div class="pz-prev" id="pz-prev" role="status" style="margin-top:14px"></div>
+   <p class="err" id="pzErr" hidden></p>
+   <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="cerrarModal">Cancelar</button><button class="btn primary" data-act="pausarOk">Guardar la pausa</button></div>`);
+  previewPausa();
+}
+function leerPausa() { const d = $('#pz-desde').value; return { motivo: $('#pz-motivo').value, desde: d ? iso(lunes(parse(d))) : '', semanas: +$('#pz-sem').value }; }
+function chequearPausa(cy, nz) {
+  if (!nz.desde) return 'Elegí desde qué semana.';
+  if (parse(nz.desde) < parse(cy.inicio)) return 'Esa semana es anterior al inicio del ciclo.';
+  const d = semCal(cy, parse(nz.desde));
+  if (cortesDe(cy).some(c => d < c.d + c.semanas && c.d < d + nz.semanas)) return 'Se superpone con otra pausa que ya cargaste.';
+  return '';
+}
+function previewPausa() {
+  const box = $('#pz-prev'); if (!box) return;
+  const cy = activo(), nz = leerPausa(), err = chequearPausa(cy, nz); $('#pzErr').hidden = true;
+  if (err) { box.innerHTML = `<span class="note">${err}</span>`; return; }
+  const prueba = { ...cy, cortes: [...(cy.cortes || []), { ...nz, id: '_' }] }, pl = planDe(prueba), idx = idxCorte(prueba, nz);
+  const rec = recomendarVuelta(pl, nz.semanas, idx, nz.motivo), vuelta = addD(parse(nz.desde), nz.semanas * 7);
+  const fuera = idx >= pl.weeks.length;
+  box.innerHTML = `<b>${fuera ? `Volvés el lunes ${fd(vuelta)}, con el ciclo ya terminado.` : `Volvés el lunes ${fd(vuelta)} con la semana ${idx + 1} de ${pl.weeks.length}.`}</b> ${esc(rec.txt)}
+    ${nz.semanas >= 2 && rec.opcion === 'seguir' ? ' Esa semana la dejo liviana.' : ''}${nz.semanas >= 2 && rec.opcion === 'nuevo' && !fuera ? ' Cuando vuelvas te pregunto si seguís o arrancás de nuevo.' : ''}
+    ${cy.comp ? ` Tenés ${esc(cy.comp.nombre)} el ${fd(parse(cy.comp.fecha))}: el ciclo se acorta para llegar igual.` : ''}`;
 }
 function textoCoach() {
   const cy = activo(), plan = planDe(cy), p = plan.p, ini = parse(cy.inicio);
@@ -987,7 +1064,7 @@ function textoCoach() {
     'RUTINA', ...state.rutina.map((s, i) => `  ${i + 1}. ${s.nombre}: ${s.items.map(it => corto(it.e)).join(', ')}`), ''];
   plan.blocks.forEach(b => {
     L.push(`${b.nombre.toUpperCase()}${b.total > 1 ? ' ' + (b.rep + 1) : ''} (semanas ${b.start + 1}–${b.start + b.len}) · ${plan.fases[b.fase].obj}`);
-    for (let i = b.start; i < b.start + b.len; i++) { const w = plan.weeks[i]; L.push(`  S${i + 1} ${fd(addD(ini, i * 7))} · ${tipoTxt(plan, w)} · ${Math.round(w.int)}% 1RM · ${w.sets} × ${w.reps} · RPE ${rpeTxt(w)}${w.plyo ? ` · saltos ${w.plyo.c} contactos (${w.plyo.i})` : ''}`); }
+    for (let i = b.start; i < b.start + b.len; i++) { const w = plan.weeks[i]; L.push(`  S${i + 1} ${fd(lunesDeSemana(cy, i))} · ${tipoTxt(plan, w)} · ${Math.round(w.int)}% 1RM · ${w.sets} × ${w.reps} · RPE ${rpeTxt(w)}${w.plyo ? ` · saltos ${w.plyo.c} contactos (${w.plyo.i})` : ''}`); }
   });
   return L.join('\n');
 }
@@ -1053,17 +1130,41 @@ document.addEventListener('click', e => {
   }
   if (a === 'descartar') { el.dataset.id.split(',').forEach(id => ui.descartados.add(id)); render(); return; }
   if (a === 'adelantar') { cy.overrides = cy.overrides || {}; cy.overrides[+el.dataset.i] = 'descarga'; persist(); render(); return; }
-  // Pausa: corre todo el plan una semana. La semana actual queda libre; los registros se guardan por semana del plan, así que no se tocan.
-  if (a === 'pausar') {
-    return openModal(`<h2 style="font-size:20px">¿No podés entrenar esta semana?</h2>
-      <p class="note">Corro todo el plan una semana: esta semana queda libre y el lunes ${fd(addD(lunes(new Date()), 7))} retomás donde lo dejaste. Tus registros no cambian y lo podés deshacer.</p>
-      ${cy.comp ? `<p class="note">Tenés ${esc(cy.comp.nombre)} el ${fd(parse(cy.comp.fecha))}: para llegar a tiempo, el ciclo se acorta una semana.</p>` : ''}
-      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="cerrarModal">Cancelar</button><button class="btn primary" data-act="pausarOk">Pausar esta semana</button></div>`);
-  }
+  // Pausas (vacaciones, lesión, semanas sin entrenar): huecos en el calendario. El plan se corre y los registros, que van por semana del plan, no se tocan.
+  if (a === 'pausar') return modalPausa(el.dataset.m);
   if (a === 'pausarOk') {
-    cy.inicio = iso(addD(parse(cy.inicio), 7)); cy.pausas = [...(cy.pausas || []), iso(lunes(new Date()))];
-    ui.wk = null; persist(); closeModal(); ui.celebrar = 'Listo, semana en pausa. Descansá y retomamos el lunes.'; render(); return;
+    const nz = leerPausa(), err = chequearPausa(cy, nz);
+    if (err) { const e = $('#pzErr'); e.textContent = err; e.hidden = false; return; }
+    const c = { id: nid('z'), ...nz }; cy.cortes = [...(cy.cortes || []), c];
+    // 2 o 3 semanas: se sigue, y la semana de vuelta queda liviana. Con más, se decide al volver.
+    const pl = planDe(cy), idx = idxCorte(cy, c), rec = recomendarVuelta(pl, c.semanas, idx, c.motivo);
+    if (c.semanas >= 2 && rec.opcion === 'seguir' && pl.weeks[idx] && pl.weeks[idx].tipo === 'carga') { cy.overrides = cy.overrides || {}; cy.overrides[idx] = 'descarga'; c.ov = idx; }
+    ui.wk = null; persist(); closeModal();
+    ui.celebrar = c.motivo === 'lesion' ? 'Listo. Recuperate con calma: el plan te espera.' : c.motivo === 'vacaciones' ? '¡Listo! Disfrutá: el plan te espera a la vuelta.' : 'Listo, pausa cargada. Retomás donde lo dejaste.';
+    render(); return;
   }
+  if (a === 'borrarCorte') {
+    const c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return;
+    cy.cortes = cy.cortes.filter(x => x !== c); if (c.ov != null && cy.overrides) delete cy.overrides[c.ov];
+    ui.wk = null; persist(); render(); decir('Quité la pausa. El plan volvió a sus fechas.'); return;
+  }
+  if (a === 'volviAntes') {
+    const c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return;
+    const pasadas = semCal(cy, new Date()) - semCal(cy, parse(c.desde));
+    if (pasadas <= 0) { cy.cortes = cy.cortes.filter(x => x !== c); if (c.ov != null && cy.overrides) delete cy.overrides[c.ov]; }
+    else c.semanas = pasadas;
+    ui.wk = null; persist(); render(); decir('¡Bien! Esta semana retomás el plan.'); return;
+  }
+  if (a === 'vueltaSeguir') {
+    const c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return;
+    const pl = planDe(cy), { c: cur } = semanaActual(cy, pl), bajar = $('#vBajar') && $('#vBajar').checked;
+    c.decision = 'seguir';
+    // La primera semana de vuelta, liviana (si no lo estaba ya y todavía no entrenaste)
+    if (c.ov == null && pl.weeks[cur].tipo === 'carga' && !Object.keys((cy.logs || {})[cur] || {}).length) { cy.overrides = cy.overrides || {}; cy.overrides[cur] = 'descarga'; c.ov = cur; }
+    if (bajar) MARCAS.forEach(k => { if (state.perfil.rm[k] > 0) { const v = r25(state.perfil.rm[k] * 0.95); state.perfil.rm[k] = v; cy.snap.perfil.rm[k] = v; } });
+    ui.wk = null; persist(); ui.celebrar = `Seguimos. Esta semana es liviana para volver${bajar ? ' y bajé tus 1RM un 5%' : ''}.`; render(); return;
+  }
+  if (a === 'vueltaNuevo') return modalCerrar({ id: el.dataset.id, bajar: !!($('#vBajar') && $('#vBajar').checked) });
   if (a === 'despausar') {
     const hoy = iso(lunes(new Date()));
     if ((cy.pausas || []).includes(hoy)) { cy.inicio = iso(addD(parse(cy.inicio), -7)); cy.pausas = cy.pausas.filter(x => x !== hoy); }
@@ -1155,11 +1256,13 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.ns) { const inp = document.getElementById(t.dataset.ns); inp.disabled = t.checked; if (t.checked) inp.value = ''; }
+  if (/^pz-/.test(t.id || '')) previewPausa();
   if (t.name === 'modoObj') { const w = $('#goalsWrap'); if (w) w.hidden = t.value !== 'esp'; }
   // Ritmo de carga y descarga elegido a mano: se rehace el ciclo actual (misma fecha de inicio y mismos registros)
   if (t.id === 'ritmo') {
     const v = +t.value, cy = activo();
     state.perfil.carga = v; cy.snap.perfil.carga = v; cy.overrides = {};
+    (cy.cortes || []).forEach(c => { if (c.ov != null) cy.overrides[c.ov] = 'descarga'; });
     persist(); ui.planSel = null; render();
     const L = planDe(cy).L; decir(`Listo: ${L} semanas de carga y 1 de descarga. Recalculé el ciclo.`);
   }
