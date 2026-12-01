@@ -1,0 +1,437 @@
+<!doctype html>
+<!-- Marea · versión «movida»: la página de inicio armada con TODO el kit de taste-skill, para comparar.
+     type: software (una app) · deal: hero triptych, nav cards, close word, footer statement, rhythm dark-band
+     (acá: una banda clara en una página oscura), buttons arrow, mark stack.
+     efectos (WebGL): hero line-engraving, tarjetas dot-terrain, banda final caustics.
+     escena grande: parts-lock-into-the-whole. momentos: counter-rolls, liquid-type.
+     objeto 3D: una barra con discos (product-render, ficha propia en barra.json). -->
+<html lang="es" data-type="software" data-radius="round" data-ground="sky" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base href="/movida/">
+<title>Marea: plan de fuerza y saltos para atletas</title>
+<meta name="description" content="Marea arma tus semanas de carga y descarga, compara cada entrenamiento con el plan y ajusta los kilos. Gratis, sin cuenta y sin internet.">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d161b">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0d161b; --p-surface: #152229; --p-ink: #e4edef; --p-muted: #93a5ac;
+  --p-accent: #eea04c; --p-accent-ink: #0d161b; --p-action: #eea04c; --p-action-ink: #0d161b;
+  --p-inv-bg: #e4edef; --p-inv-surface: #d3dcde; --p-inv-ink: #0d161b; --p-inv-muted: #555f63;
+  --p-inv-accent: #0d161b; --p-inv-accent-ink: #e4edef; --p-inv-action: #0d161b; --p-inv-action-ink: #e4edef;
+  --font-display: "Onest", system-ui, sans-serif;
+  --font-text: "Onest", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/checklist/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/ui/calendar/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+<link rel="modulepreload" href="assets/moments/liquid-type/moment.js">
+<script>document.documentElement.classList.add('sc-js');setTimeout(()=>document.documentElement.classList.add('sc-safe'),2500)</script>
+<link rel="stylesheet" href="assets/scenes/scenes.css">
+<link rel="stylesheet" href="assets/scenes/parts-lock-into-the-whole/scene.css">
+<style>
+/* ---- Solo lo que el kit no trae: las piezas del collage del hero y la pantalla de la escena, hechas con la app de Marea ---- */
+.hero--triptych { position: relative; isolation: isolate; }
+.hero__fx { position: absolute; inset: 0; z-index: -1; opacity: .55; pointer-events: none; }
+.ly-collage { container-type: inline-size; }
+.ly-collage .ly-piece { box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 22px 48px -22px rgb(0 0 0 / .7); border-radius: 3cqw; overflow: hidden; }
+.pc { background: #152229; color: #e4edef; padding: 4cqw; display: grid; align-content: start; gap: 2cqw; font: 400 max(13px, 2.1cqw)/1.35 var(--font-text); border: 1px solid rgb(255 255 255 / .06); }
+.pc small { color: #93a5ac; font-size: max(12px, 1.7cqw); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.pc h4 { margin: 0; font: 500 max(15px, 3.6cqw)/1.1 var(--font-display); letter-spacing: -0.02em; display: flex; align-items: center; gap: 2cqw; }
+.pc .pill { font: 600 max(11px, 1.7cqw)/1 var(--font-text); padding: 1cqw 1.8cqw; border-radius: 99px; background: rgb(238 160 76 / .16); color: #eea04c; }
+.pc .pill.d { background: rgb(77 194 180 / .16); color: #4dc2b4; }
+.pc .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqw; }
+.pc .tiles div { background: #1b2b33; border-radius: 1.8cqw; padding: 2cqw 2.4cqw; display: grid; gap: .6cqw; }
+.pc .tiles span { color: #93a5ac; font-size: max(11px, 1.6cqw); }
+.pc .tiles b { font: 500 max(13px, 2.6cqw)/1.1 var(--font-mono); }
+.pc .row { display: flex; justify-content: space-between; align-items: center; gap: 2cqw; padding-top: 1.6cqw; border-top: 1px solid rgb(255 255 255 / .07); }
+.pc .sets { display: flex; gap: 1cqw; flex-wrap: wrap; }
+.pc .sets i { font: 400 max(11px, 1.6cqw)/1 var(--font-mono); font-style: normal; padding: 1cqw 1.4cqw; border-radius: 1cqw; background: #1b2b33; }
+.pc .sets i.ok { background: rgb(77 194 180 / .2); }
+.pc .up { color: #4dc2b4; font-weight: 600; font-size: max(11px, 1.7cqw); }
+.pc .track { height: 1.6cqw; border-radius: 1cqw; background: #1b2b33; overflow: hidden; } .pc .track i { display: block; height: 100%; background: #eea04c; border-radius: 1cqw; }
+.pc .bars { display: grid; grid-template-columns: repeat(16, 1fr); gap: .8cqw; align-items: end; height: 18cqw; }
+.pc .bars i { background: #eea04c; border-radius: .8cqw .8cqw .3cqw .3cqw; } .pc .bars i.d { background: #4dc2b4; } .pc .bars i.t { background: #e07ec6; }
+.pc .aviso { background: rgb(238 160 76 / .14); border-radius: 2cqw; padding: 2.4cqw; display: flex; justify-content: space-between; align-items: center; gap: 2cqw; }
+.pc .aviso em { font-style: normal; background: #e4edef; color: #0d161b; border-radius: 99px; padding: 1cqw 2.4cqw; font-weight: 600; font-size: max(11px, 1.7cqw); }
+.pc .dot { width: 2cqw; height: 2cqw; border-radius: 50%; background: #93a9ff; flex: none; }
+@media (max-width: 639px) { .pc .sets i:nth-child(n+4) { display: none; } .ly-collage__set .ly-piece:nth-child(3) { display: none; } .ly-collage__set .ly-piece:first-child { width: 60% !important; } .ly-collage__set .ly-piece:nth-child(2) { left: 36% !important; width: 60% !important; } }
+
+/* la pantalla de Marea que se arma en la escena grande */
+.mr .pl__bar { display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--muted); }
+.mr .pl__bar b { color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.mr .pl__bar .tab { padding: 4px 10px; border-radius: 99px; } .mr .pl__bar .tab.on { background: var(--surface); color: var(--ink); }
+.mr .pl__side { padding: 14px 12px; display: grid; align-content: start; gap: 4px; color: var(--muted); }
+.mr .pl__side span { padding: 7px 9px; border-radius: 8px; } .mr .pl__side span.on { background: var(--surface); color: var(--ink); }
+.mr .pl__side small { margin: 10px 9px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.mr .pl__main { padding: 18px 20px; display: grid; align-content: start; gap: 12px; }
+.mr .pl__title { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+.mr table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mr th { text-align: left; font-weight: 400; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.mr td { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mr td.n, .mr th.n { text-align: right; }
+.mr th + th, .mr td + td { padding-left: 14px; }
+.mr .bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--surface); overflow: clip; width: min(120px, 100%); }
+.mr .bar b { position: absolute; inset: 0; width: calc(var(--v) * 100%); background: var(--accent); border-radius: 4px; }
+.mr .bar b.d { background: #4dc2b4; }
+.mr .talk { background: color-mix(in oklab, var(--accent) 14%, transparent); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.mr .pl__insp { padding: 16px 14px; display: grid; align-content: start; gap: 10px; }
+.mr .pl__insp h4 { font: 500 12px/1.4 var(--font-text); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin: 0; }
+.mr .note { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: var(--surface); font-size: 12.5px; }
+.mr .note b { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.mr .note b i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-style: normal; background: var(--accent); color: var(--accent-ink); }
+.mr .agent b i { background: #4dc2b4; }
+@media (max-width: 767px) { .mr .pl__bar .tab:nth-child(n+4) { display: none; } .mr .pl__main { padding: 16px; } }
+
+/* tarjetas, banda clara con la barra 3D, diagrama */
+#funciones .panel { --p-h: 320px; }
+@media (max-width: 639px) { #funciones .panel { --p-h: 230px; } }
+.barra-frame { height: clamp(300px, 46vw, 560px); }
+.fin .t-stat { color: var(--accent); font-size: clamp(64px, 8vw, 128px); line-height: 1; margin-bottom: 12px; }
+.dg-panel { --p-h: 380px; }
+@media (max-width: 639px) { .dg-panel { --p-h: 460px; } }
+.lt-wrap .mo-lt__type { font-size: clamp(56px, 12vw, 190px); line-height: .9; letter-spacing: -0.045em; margin: 0; }
+.volver { color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Ir al contenido</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>marea</a>
+    <nav class="nav__links" aria-label="Principal">
+      <div class="nav__item">
+        <a class="nav__link" href="#funciones">La app <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <a class="menu-card span-4" href="#semana">
+              <div class="panel" data-fx="dot-terrain" data-fx-seed="7"></div>
+              <span class="t-card">Tu semana</span>
+              <span class="t-small muted">Qué toca hoy y cómo vas contra el plan</span>
+            </a>
+            <a class="menu-card span-4" href="#funciones">
+              <div class="panel" data-fx="dot-terrain" data-fx-seed="19"></div>
+              <span class="t-card">Registro y proyección</span>
+              <span class="t-small muted">Series, 1RM estimado y hasta dónde llegás</span>
+            </a>
+            <a class="menu-card span-4" href="#motor">
+              <div class="panel" data-fx="dot-terrain" data-fx-seed="31"></div>
+              <span class="t-card">El motor</span>
+              <span class="t-small muted">Cómo ajusta los kilos de la semana siguiente</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#barra">Los kilos</a></div>
+      <div class="nav__item"><a class="nav__link" href="#motor">El motor</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link volver" href="/">Ver la versión simple</a>
+      <a class="btn btn--primary" href="/app/">Armar mi plan gratis</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO tríptico: el título a la izquierda, un collage de la app que cambia cada 2,8 s en el medio, el botón a la derecha -->
+  <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <div class="hero__fx" data-fx="line-engraving" data-fx-seed="4821" data-fx-params='{"calmX":0.15,"calmY":0.5}'></div>
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="span-3">
+        <h1 id="hero-h">Plan de fuerza para atletas</h1>
+        <p class="hero__lead">Marea arma tus semanas de carga y descarga y ajusta los kilos con cada serie que cargás. Ciclos de 8 a 24 semanas, gratis.</p>
+      </div>
+      <div class="ly-collage span-6 start-4" role="img" aria-label="Pantallas de Marea: la semana con sus objetivos, una sesión cargada con sus series y el aviso de 1RM; la proyección al cierre; el ciclo de 16 semanas y una pausa por vacaciones">
+        <div class="ly-collage__set is-on">
+          <div class="ly-piece pc" style="left: 4%; top: 6%; width: 52%">
+            <small>Ciclo 2 · Fuerza</small>
+            <h4>Semana 6 de 16 <span class="pill">Carga</span></h4>
+            <div class="tiles"><div><span>Intensidad</span><b>80% 1RM</b></div><div><span>Esquema</span><b>4 × 5</b></div><div><span>RPE</span><b>8</b></div><div><span>Saltos</span><b>60</b></div></div>
+          </div>
+          <div class="ly-piece pc" style="left: 46%; top: 40%; width: 50%">
+            <h4>Pierna · fuerza <span class="up">+3% vs plan</span></h4>
+            <div class="row"><span>Sentadilla</span></div>
+            <div class="sets"><i class="ok">107,5×5</i><i class="ok">105×5</i><i class="ok">105×5</i><i>105×5</i></div>
+            <div class="row"><span>Salto al cajón</span></div>
+            <div class="sets"><i class="ok">5</i><i class="ok">5</i><i>5</i></div>
+          </div>
+          <div class="ly-piece pc" style="left: 8%; top: 70%; width: 40%">
+            <div class="aviso"><span>Sentadilla <b>135 → 140 kg</b></span><em>Actualizar</em></div>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece pc" style="left: 4%; top: 8%; width: 56%">
+            <small>Proyección al cierre</small>
+            <div class="row"><span>Sentadilla</span><b>135 → 145 kg</b></div><div class="track"><i style="width:58%"></i></div>
+            <div class="row"><span>Dominadas con lastre</span><b>20 → 27,5 kg</b></div><div class="track"><i style="width:35%"></i></div>
+            <div class="row"><span>Salto vertical</span><b>46 → 50 cm</b></div><div class="track"><i style="width:44%"></i></div>
+          </div>
+          <div class="ly-piece pc" style="left: 52%; top: 48%; width: 44%">
+            <small>Hoy</small>
+            <h4>Torso · potencia</h4>
+            <div class="sets"><i class="ok">Press 82,5×3</i><i class="ok">Remo 70×5</i><i>Lanzamiento 4 kg</i></div>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece pc" style="left: 4%; top: 6%; width: 64%">
+            <small>La marea del ciclo</small>
+            <div class="bars"><i style="height:78%"></i><i style="height:84%"></i><i style="height:90%"></i><i style="height:96%"></i><i class="d" style="height:36%"></i><i style="height:70%"></i><i style="height:76%"></i><i style="height:82%"></i><i style="height:88%"></i><i class="d" style="height:36%"></i><i style="height:58%"></i><i style="height:64%"></i><i style="height:70%"></i><i style="height:76%"></i><i class="d" style="height:36%"></i><i class="t" style="height:28%"></i></div>
+          </div>
+          <div class="ly-piece pc" style="left: 40%; top: 60%; width: 56%">
+            <div class="row" style="border:0;padding:0"><span class="dot"></span><span style="flex:1"><b>Vacaciones</b> · 3 semanas<br><span style="color:#93a5ac">4 – 24 ene · retomás con la semana 10</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/app/">Armar mi plan gratis<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </div></div>
+  </section>
+
+  <!-- MOMENTO 1: los números ruedan como un cuentakilómetros al llegar -->
+  <section class="section fin" id="numeros" aria-labelledby="num-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="num-h">Marea en cuatro números <span class="muted">Todo corre en tu teléfono: sin cuenta, sin servidores.</span></h2></div>
+      <div class="grid" data-moment="counter-rolls">
+        <div class="span-3"><p class="t-stat">24</p><p>semanas como máximo por ciclo, armadas hacia una competencia si tenés una</p></div>
+        <div class="span-3"><p class="t-stat">60</p><p>ejercicios para elegir, con roles: potencia, olímpico, principal, accesorio y core</p></div>
+        <div class="span-3"><p class="t-stat">4</p><p>semanas de carga por bloque, con una descarga después, o el ritmo que elijas</p></div>
+        <div class="span-3"><p class="t-stat">0</p><p>datos tuyos en un servidor: todo queda guardado en el teléfono</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESCENA GRANDE: el número 140 vuelve a su lugar en la pantalla de Marea mientras los paneles entran desde los bordes y encastran -->
+  <section class="sc" id="semana" data-big-scene="parts-lock-into-the-whole" data-big-scene-opts='{"hold":1}' style="--h: 1" aria-labelledby="pl-h">
+    <div class="sc__stage">
+      <p class="pl__word" aria-hidden="true">140</p>
+      <div class="pl__ui mr" data-ui role="img" aria-label="La pantalla de la semana en Marea: la sesión de pierna con las series planeadas y hechas, y los avisos de Kilo">
+        <div class="pl__panel pl__bar"><b><svg width="26" height="15" viewBox="0 0 34 20" aria-hidden="true"><path d="M1 13c4 0 4-8 8-8s4 8 8 8 4-8 8-8 4 8 8 8" fill="none" stroke="#eea04c" stroke-width="2.6" stroke-linecap="round"/><path d="M1 18c4 0 4-4 8-4s4 4 8 4 4-4 8-4 4 4 8 4" fill="none" stroke="#4dc2b4" stroke-width="2.6" stroke-linecap="round"/></svg>marea</b><span class="tab on">Semana</span><span class="tab">Progreso</span><span class="tab">Plan</span><span class="tab">Rutina</span></div>
+        <div class="pl__panel pl__side"><small>Semana 6</small><span class="on">Pierna · fuerza</span><span>Torso · fuerza</span><span>Pierna · potencia</span><span>Torso · potencia</span><small>Ciclo</small><span>Fuerza máxima</span><span>Descarga: semana 8</span></div>
+        <div class="pl__panel pl__main">
+          <p class="pl__title">Sentadilla · 1RM <span class="pl__title-word">140</span> kg</p>
+          <table>
+            <thead><tr><th>Ejercicio</th><th class="n">Plan</th><th class="n">Hecho</th><th>vs plan</th></tr></thead>
+            <tbody>
+              <tr><td>Sentadilla</td><td class="n">105×5</td><td class="n" data-layer="1">107,5×5</td><td><span class="bar"><b data-layer="1" data-ink="x" style="--v:.86"></b></span></td></tr>
+              <tr><td class="talk" data-layer="2">Peso muerto rumano</td><td class="n">90×6</td><td class="n" data-layer="1">90×6</td><td><span class="bar"><b data-layer="1" data-ink="x" style="--v:.7"></b></span></td></tr>
+              <tr><td>Salto al cajón</td><td class="n">3×5</td><td class="n" data-layer="1">3×5</td><td><span class="bar"><b class="d" data-layer="1" data-ink="x" style="--v:.7"></b></span></td></tr>
+              <tr><td>Estocadas</td><td class="n">3×8</td><td class="n" data-layer="3">3×8 <s style="color:var(--muted)">3×10</s></td><td><span class="bar"><b data-layer="1" data-ink="x" style="--v:.55"></b></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pl__panel pl__insp">
+          <h4>Avisos</h4>
+          <div class="note" data-layer="2"><b><i>K</i>Kilo</b>Con lo que cargaste, subió tu 1RM estimado de sentadilla: 135 → 140 kg.</div>
+          <div class="note agent" data-layer="3"><b><i>M</i>Motor</b>Estocadas bajan a 3×8: venís de dos semanas por encima del RPE planeado.</div>
+        </div>
+      </div>
+      <div class="pl__spec">
+        <h2 id="pl-h">Tu semana, armada y comparada</h2>
+        <dl><div><dt>Objetivos</dt><dd>% de 1RM, series, reps y RPE</dd></div><div><dt>Registro</dt><dd>Kilos, reps, saltos y lanzamientos</dd></div><div><dt>Comparación</dt><dd>Cada serie contra lo planeado</dd></div><div><dt>Ajustes</dt><dd>1RM, descargas y pausas</dd></div></dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- FUNCIONES: 2x2 de tarjetas, cada panel con el efecto dot-terrain y un pedazo de interfaz; una sola anima en bucle -->
+  <section class="section g2" id="funciones" aria-labelledby="fun-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="fun-h">Lo que hace por vos <span class="muted">Del día que cargás tu primera serie al test del final del ciclo.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Marcar las series de hoy</h3>
+            <p>Kilos y repeticiones al terminar cada serie. Si quedaste abajo, te sugiere adelantar la descarga.</p>
+            <div class="panel" data-fx="dot-terrain" data-fx-seed="21">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:40px;--ay-sm:16px" data-ui-loop>
+                <div class="ui ui-panel ui-checks" data-ui="checklist">
+                  <div class="ui-checks__head"><div class="ui-title">Pierna · fuerza</div><span class="ui-spacer"></span><div class="ui-meta" data-checks-count>2 de 5</div></div>
+                  <div class="ui-checks__bar"><i data-checks-bar style="--k:0.4"></i></div>
+                  <ul class="ui-checks__list">
+                    <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Salto al cajón · 3×5</span></li>
+                    <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Sentadilla · 107,5 kg × 5</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Sentadilla · 105 kg × 5</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Peso muerto rumano · 90 kg × 6</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Estocadas · 3×8</span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Ver subir tu 1RM</h3>
+            <p>Cada serie estima tu 1RM. Cuando sube, te avisa y recalcula los kilos de las semanas que vienen.</p>
+            <div class="panel" data-fx="dot-terrain" data-fx-seed="44">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:40px;--ay-sm:16px">
+                <div class="ui ui-panel ui-stat" data-ui="stat" data-from="130" data-to="140" data-suffix=" kg">
+                  <div class="ui-stat__head">
+                    <div class="ui-stat__top"><span class="ui-stat__label">Sentadilla · 1RM estimado</span><span class="ui-stat__range">Últimas 14 sesiones</span></div>
+                    <div class="ui-stat__line"><span class="ui-stat__num" data-stat-num>140 kg</span><span class="ui-chip ui-chip--plain ui-stat__delta"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>10 kg</span><span class="ui-stat__sub">desde el inicio del ciclo</span></div>
+                  </div>
+                  <div class="ui-stat__chart">
+                    <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+                      <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
+                      <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
+                      <g class="ui-stat__bars"><rect rx="3" x="0.00" y="49.04" width="21.14" height="70.96"/><rect rx="3" x="29.14" y="46.86" width="21.14" height="73.14"/><rect rx="3" x="58.29" y="44.95" width="21.14" height="75.05"/><rect rx="3" x="87.43" y="42.76" width="21.14" height="77.24"/><rect rx="3" x="116.57" y="44.22" width="21.14" height="75.78"/><rect rx="3" x="145.71" y="40.04" width="21.14" height="79.96"/><rect rx="3" x="174.86" y="38.13" width="21.14" height="81.87"/><rect rx="3" x="204.00" y="35.94" width="21.14" height="84.06"/><rect rx="3" x="233.14" y="35.40" width="21.14" height="84.60"/><rect rx="3" x="262.29" y="31.85" width="21.14" height="88.15"/><rect rx="3" x="291.43" y="29.31" width="21.14" height="90.69"/><rect rx="3" x="320.57" y="26.12" width="21.14" height="93.88"/><rect rx="3" x="349.71" y="22.21" width="21.14" height="97.79"/><rect rx="3" x="378.86" y="16.30" width="21.14" height="103.70"/></g>
+                    </svg>
+                    <div class="ui-stat__axis" aria-hidden="true"><span>Semana 1</span><span>Semana 3</span><span>Hoy</span></div>
+                  </div>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>Planear vacaciones y lesiones</h3>
+          <p>Cargás las semanas sin entrenar y el plan se corre. Al volver, te dice si seguir o empezar de nuevo.</p>
+          <div class="panel" data-fx="dot-terrain" data-fx-seed="58">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:40px;--ay-sm:16px">
+              <div class="ui ui-panel ui-calendar" data-ui="calendar" data-start="4" data-end="24" data-month="ene">
+                <div class="ui-cal__head"><div class="ui-cal__month">Enero <span>2027</span></div><span class="ui-spacer"></span><span class="ui-chip ui-chip--plain ui-chip--ink" data-cal-range>4 – 24 ene</span></div>
+                <div class="ui-cal__dow" aria-hidden="true"><span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span></div>
+                <div class="ui-cal__days">
+                  <span class="ui-cal__d is-out"><b>28</b></span><span class="ui-cal__d is-out"><b>29</b></span><span class="ui-cal__d is-out"><b>30</b></span><span class="ui-cal__d is-out"><b>31</b></span><span class="ui-cal__d" data-d="1"><b>1</b></span><span class="ui-cal__d" data-d="2"><b>2</b></span><span class="ui-cal__d" data-d="3"><b>3</b></span>
+                  <span class="ui-cal__d is-start" data-d="4"><b>4</b></span><span class="ui-cal__d is-in" data-d="5"><b>5</b></span><span class="ui-cal__d is-in" data-d="6"><b>6</b></span><span class="ui-cal__d is-in" data-d="7"><b>7</b></span><span class="ui-cal__d is-in" data-d="8"><b>8</b></span><span class="ui-cal__d is-in" data-d="9"><b>9</b></span><span class="ui-cal__d is-in" data-d="10"><b>10</b></span>
+                  <span class="ui-cal__d is-in" data-d="11"><b>11</b></span><span class="ui-cal__d is-in" data-d="12"><b>12</b></span><span class="ui-cal__d is-in" data-d="13"><b>13</b></span><span class="ui-cal__d is-in" data-d="14"><b>14</b></span><span class="ui-cal__d is-in" data-d="15"><b>15</b></span><span class="ui-cal__d is-in" data-d="16"><b>16</b></span><span class="ui-cal__d is-in" data-d="17"><b>17</b></span>
+                  <span class="ui-cal__d is-in" data-d="18"><b>18</b></span><span class="ui-cal__d is-in" data-d="19"><b>19</b></span><span class="ui-cal__d is-in" data-d="20"><b>20</b></span><span class="ui-cal__d is-in" data-d="21"><b>21</b></span><span class="ui-cal__d is-in" data-d="22"><b>22</b></span><span class="ui-cal__d is-in" data-d="23"><b>23</b></span><span class="ui-cal__d is-end" data-d="24"><b>24</b></span>
+                  <span class="ui-cal__d is-mark" data-d="25"><b>25</b></span><span class="ui-cal__d" data-d="26"><b>26</b></span><span class="ui-cal__d" data-d="27"><b>27</b></span><span class="ui-cal__d" data-d="28"><b>28</b></span><span class="ui-cal__d" data-d="29"><b>29</b></span><span class="ui-cal__d" data-d="30"><b>30</b></span><span class="ui-cal__d" data-d="31"><b>31</b></span>
+                </div>
+                <div class="ui-cal__events">
+                  <div class="ui-cal__ev" data-ev="4"><span class="ui-cal__date"><b>4</b><i>ene</i></span><span class="ui-cal__evtext"><span class="ui-cal__evtitle">Vacaciones</span><span class="ui-cal__evsub">3 semanas sin entrenar</span></span></div>
+                  <div class="ui-cal__ev" data-ev="24"><span class="ui-cal__date"><b>24</b><i>ene</i></span><span class="ui-cal__evtext"><span class="ui-cal__evtitle">Último día de pausa</span><span class="ui-cal__evsub">El plan te espera</span></span></div>
+                  <div class="ui-cal__ev" data-ev="25"><span class="ui-cal__date"><b>25</b><i>ene</i></span><span class="ui-cal__evtext"><span class="ui-cal__evtitle">Volvés con la semana 10</span><span class="ui-cal__evsub">Liviana, para retomar</span></span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>Recibir avisos de Kilo</h3>
+          <p>Kilo te avisa cuando subís un 1RM, cuando conviene descargar y qué toca cada día.</p>
+          <div class="panel" data-fx="dot-terrain" data-fx-seed="73">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:40px;--ay-sm:16px">
+              <div class="ui ui-notify" data-ui="notify">
+                <ul class="ui-notify__list" data-notify-list>
+                  <li class="ui-note"><span class="ui-agent ui-note__av" aria-hidden="true"></span><span class="ui-note__text"><span class="ui-note__title">Subió tu 1RM de sentadilla<time>ahora</time></span><span class="ui-note__body">135 → 140 kg. Recalculé tus cargas</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Ver</span></li>
+                  <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="5">K</span><span class="ui-note__text"><span class="ui-note__title">Hoy toca torso · potencia<time>9:00</time></span><span class="ui-note__body">Press 82,5 kg × 3, remo 70 kg × 5</span></span></li>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Semana 5 completa<time>ayer</time></span><span class="ui-note__body">4 de 4 entrenamientos, en el plan</span></span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- BANDA CLARA (rhythm dark-band, invertida en esta página oscura): la barra en 3D, con su sombra, que gira despacio -->
+  <section class="section ground-inverse" id="barra" aria-labelledby="barra-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5">
+          <h2 id="barra-h">Los kilos de cada serie, ya calculados</h2>
+          <p class="t-lead" style="margin-top:16px">Marea pasa el porcentaje de tu 1RM a kilos, redondeados a 2,5, para cada serie de la semana.</p>
+          <ul class="rows" style="margin-top:28px">
+            <li><span class="rows__name">1RM de sentadilla</span><span class="rows__value">140 kg</span></li>
+            <li><span class="rows__name">Semana de acumulación, al 65%</span><span class="rows__value">90 kg</span></li>
+            <li><span class="rows__name">Variantes</span><span class="rows__value">Calculadas desde el básico</span></li>
+          </ul>
+        </div>
+        <div class="span-7 start-6">
+          <div class="frame barra-frame" data-product="barra.json" data-product-place="stage" data-product-mode="auto" data-product-params='{"turn":1}' aria-label="Una barra olímpica con discos a cada lado"></div>
+          <div class="row" style="margin-top:12px;gap:8px;justify-content:center">
+            <button class="btn btn--secondary" type="button" data-product-swatch=".barra-frame" value="naranja" aria-pressed="true">Discos naranjas</button>
+            <button class="btn btn--secondary" type="button" data-product-swatch=".barra-frame" value="verde" aria-pressed="false">Discos verdes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIAGRAMA con pulsos: lo que cargás entra al motor y sale la semana siguiente -->
+  <section class="section" id="motor" aria-labelledby="motor-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="motor-h">El motor que ajusta tu plan <span class="muted">Reglas y cuentas, sin inteligencia artificial y sin internet.</span></h2></div>
+      <article class="card card--open m-nolift">
+        <div class="panel dg-panel" data-fx="caustics" data-fx-seed="12">
+          <div class="dg" data-diagram><script type="application/json">{"layout":"fanin","alt":"Tus series, tus saltos, tu RPE y tus pausas entran al motor de Marea, que arma la semana siguiente.","sources":[{"label":"Series","icon":"ui:dumbbell","sub":"Kilos y reps"},{"label":"Saltos","icon":"ui:zap","sub":"Centímetros"},{"label":"Esfuerzo","icon":"ui:gauge","sub":"RPE"},{"label":"Pausas","icon":"ui:calendar-days","sub":"Vacaciones"},{"label":"Objetivos","icon":"ui:target","sub":"Marcas a mejorar"}],"target":{"label":"Motor de Marea","icon":"ui:cpu"},"then":{"label":"Semana siguiente","icon":"ui:trending-up","meta":"ajustada"}}</script></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- MOMENTO 2: el título grande se ondula como agua donde pasa el mouse -->
+  <section class="section lt-wrap" id="marea" aria-labelledby="lt-h">
+    <div class="wrap">
+      <h2 id="lt-h" class="mo-lt__type" data-moment="liquid-type" data-moment-opts='{"strength": 1.1}'>Entrená en mareas</h2>
+      <p class="t-lead" style="margin-top:24px;max-width:46ch">Semanas que suben, una que baja para recuperar, y vuelta a subir. Así progresás sin quemarte.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="frame__fx" data-fx="caustics" data-fx-seed="88" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Armá tu plan gratis</h2><p class="t-lead">Dos minutos de preguntas y tenés tu ciclo. Sin cuenta.</p></div>
+        <a class="btn btn--primary" href="/app/">Armar mi plan gratis<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">marea</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>marea</a>
+          <p class="footer__lede">Plan de fuerza y saltos para atletas, en tu teléfono.</p>
+        </div>
+        <div class="span-3 footer__col"><h3>La app</h3><ul><li><a href="#semana">Tu semana</a></li><li><a href="#funciones">Funciones</a></li><li><a href="#motor">El motor</a></li></ul></div>
+        <div class="span-3 footer__col"><h3>Marea</h3><ul><li><a href="/">Versión simple</a></li><li><a href="/privacidad">Privacidad</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Marea &nbsp; <a href="/privacidad">Privacidad</a></span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+<script type="module" src="assets/scenes/scenes.js"></script>
+<script type="module" src="assets/objects/product-render/auto.js"></script>
+</body>
+</html>

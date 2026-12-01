@@ -1,0 +1,41 @@
+{
+  "id": "barra",
+  "name": "Barra olímpica con discos",
+  "label": "Una barra olímpica con discos naranjas y verdes a cada lado",
+  "units": "m",
+  "angle": -30,
+  "camera": { "elev": 12 },
+  "turn": { "mode": "sway", "amp": 28, "period": 16 },
+  "colors": [
+    { "id": "naranja", "name": "Naranja", "accent": "#EEA04C" },
+    { "id": "verde", "name": "Verde", "accent": "#4DC2B4" }
+  ],
+  "supports": ["three-quarter", "side", "front"],
+  "materials": {
+    "disco20": { "kind": "paint", "color": "accent", "finish": "satin" },
+    "disco10": { "kind": "paint", "color": "#2A9488", "finish": "satin" },
+    "disco5": { "kind": "paint", "color": "#E4EDEF", "finish": "satin" },
+    "goma": { "kind": "rubber", "color": "#1c2529" },
+    "barra": { "kind": "chrome" },
+    "manga": { "kind": "metal", "color": "#c9ced1" }
+  },
+  "parts": [
+    { "name": "barra", "type": "tube", "from": [-0.66, 0.225, 0], "to": [0.66, 0.225, 0], "r": 0.014, "mat": "barra" },
+    { "name": "collar izq", "type": "cylinder", "at": [-0.675, 0.225, 0], "axis": "x", "r": 0.036, "h": 0.03, "round": 0.004, "mat": "manga" },
+    { "name": "collar der", "type": "cylinder", "at": [0.675, 0.225, 0], "axis": "x", "r": 0.036, "h": 0.03, "round": 0.004, "mat": "manga" },
+    { "name": "manga izq", "type": "tube", "from": [-1.1, 0.225, 0], "to": [-0.69, 0.225, 0], "r": 0.025, "cap": "round", "mat": "manga" },
+    { "name": "manga der", "type": "tube", "from": [0.69, 0.225, 0], "to": [1.1, 0.225, 0], "r": 0.025, "cap": "round", "mat": "manga" },
+
+    { "name": "disco 20 izq", "type": "cylinder", "at": [-0.72, 0.225, 0], "axis": "x", "r": 0.225, "h": 0.054, "round": 0.012, "mat": "disco20", "seams": [0.6, -0.6] },
+    { "name": "aro 20 izq", "type": "torus", "at": [-0.692, 0.225, 0], "axis": "x", "R": 0.16, "r": 0.007, "mat": "goma" },
+    { "name": "disco 10 izq", "type": "cylinder", "at": [-0.775, 0.225, 0], "axis": "x", "r": 0.225, "h": 0.04, "round": 0.01, "mat": "disco10" },
+    { "name": "disco 5 izq", "type": "cylinder", "at": [-0.815, 0.225, 0], "axis": "x", "r": 0.115, "h": 0.03, "round": 0.008, "mat": "disco5" },
+    { "name": "traba izq", "type": "cylinder", "at": [-0.85, 0.225, 0], "axis": "x", "r": 0.042, "h": 0.04, "round": 0.006, "mat": "goma" },
+
+    { "name": "disco 20 der", "type": "cylinder", "at": [0.72, 0.225, 0], "axis": "x", "r": 0.225, "h": 0.054, "round": 0.012, "mat": "disco20", "seams": [0.6, -0.6] },
+    { "name": "aro 20 der", "type": "torus", "at": [0.692, 0.225, 0], "axis": "x", "R": 0.16, "r": 0.007, "mat": "goma" },
+    { "name": "disco 10 der", "type": "cylinder", "at": [0.775, 0.225, 0], "axis": "x", "r": 0.225, "h": 0.04, "round": 0.01, "mat": "disco10" },
+    { "name": "disco 5 der", "type": "cylinder", "at": [0.815, 0.225, 0], "axis": "x", "r": 0.115, "h": 0.03, "round": 0.008, "mat": "disco5" },
+    { "name": "traba der", "type": "cylinder", "at": [0.85, 0.225, 0], "axis": "x", "r": 0.042, "h": 0.04, "round": 0.006, "mat": "goma" }
+  ]
+}
