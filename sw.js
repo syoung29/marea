@@ -1,10 +1,10 @@
 // Service worker: guarda la app para que abra sin conexión.
 // Red primero (así siempre ves la última versión) y, si no hay internet, lo guardado.
 // Al publicar cambios, subí el número de versión para limpiar lo viejo.
-const CACHE = 'marea-v12';
+const CACHE = 'marea-v13';
 const ARCHIVOS = [
   './', './index.html', './app/', './app/index.html', './privacidad', './css/app.css', './css/sitio.css', './manifest.webmanifest',
-  './js/app.js', './js/motor.js', './js/ejercicios.js', './js/mascotas.js', './js/util.js', './js/sitio.js',
+  './js/app.js', './js/motor.js', './js/ejercicios.js', './js/mascotas.js', './js/util.js', './js/sitio.js', './js/movida.js', './css/temas.css',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 
