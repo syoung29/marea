@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Marea · Entrená en mareas</title>
-  <meta name="description" content="Cargá lo que levantás. Marea arma tus semanas de carga y descarga, compara cada entrenamiento con el plan y te dice cómo vas. Gratis y sin registrarte.">
+  <title>Marea · Planificador de fuerza y saltos</title>
+  <meta name="description" content="Planificador de entrenamiento de fuerza y saltos para atletas. Marea arma tus semanas de carga y descarga, compara cada entrenamiento con el plan y ajusta los kilos. Gratis y sin registrarte.">
   <meta name="theme-color" content="#EDF1F2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0D161B" media="(prefers-color-scheme: dark)">
   <!-- Vista previa al compartir el link (WhatsApp, Instagram, etc.) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Marea">
-  <meta property="og:title" content="Marea · Entrená en mareas">
+  <meta property="og:title" content="Marea · Planificador de fuerza y saltos">
   <meta property="og:description" content="Semanas de carga y descarga armadas para vos, y un registro de todo lo que levantás. Gratis.">
   <meta property="og:image" content="https://marea-bice.vercel.app/og.png">
   <meta property="og:image:width" content="1200">
@@ -29,93 +29,140 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/sitio.css">
 </head>
-<body>
-  <div class="app sitio">
-    <header class="top">
+<body class="landing">
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="nav">
+    <div class="wrap nav-in">
       <a class="logo" href="/" aria-label="Marea, inicio">
         <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 13c4 0 4-8 8-8s4 8 8 8 4-8 8-8 4 8 8 8" fill="none" stroke="var(--load)" stroke-width="2.4" stroke-linecap="round"/><path d="M1 18c4 0 4-4 8-4s4 4 8 4 4-4 8-4 4 4 8 4" fill="none" stroke="var(--deload)" stroke-width="2.4" stroke-linecap="round"/></svg>
         marea
       </a>
       <nav class="site-nav" aria-label="Secciones">
-        <a href="#como">Cómo funciona</a>
-        <a href="#instalar">Instalarla</a>
-        <a class="btn primary small" href="/app/">Abrir Marea</a>
+        <a class="link" href="#ciclo">El ciclo</a>
+        <a class="link" href="#funciones">Funciones</a>
+        <a class="link" href="#instalar">Instalarla</a>
+        <a class="btn primary" href="/app/">Armar mi plan</a>
       </nav>
-    </header>
+    </div>
+  </header>
 
-    <main class="stack">
-      <!-- sitio.js reemplaza esto por la escena animada; queda como texto para buscadores y sin JavaScript -->
-      <section id="hero" class="hero-fallback">
-        <h1>Entrená en mareas</h1>
-        <p>Cargá lo que levantás. Marea arma tus semanas de carga y descarga y te dice cómo vas.</p>
-      </section>
+  <main id="contenido">
+    <!-- Hero: la app de verdad, no una ilustración. Entra una sola vez al cargar. -->
+    <section class="hero" data-enter aria-labelledby="hero-t">
+      <div class="wrap hero-in">
+        <div class="hero-txt">
+          <p class="eyebrow e1">Gratis · sin cuenta · funciona sin internet</p>
+          <h1 id="hero-t" class="e2">Planificador de fuerza y saltos para atletas</h1>
+          <p class="lead e3">Cargás tus series y Marea arma tus semanas de carga y descarga, compara cada entrenamiento con el plan y ajusta los kilos de la semana siguiente.</p>
+          <div class="acciones e4">
+            <a class="btn primary grande" href="/app/">Armar mi plan gratis</a>
+            <a class="btn grande" href="#instalar">Ver cómo se instala</a>
+          </div>
+          <p class="dato e4"><b>8 a 24</b> semanas por ciclo · <b>60+</b> ejercicios · tus datos quedan en tu teléfono</p>
+        </div>
 
-      <div class="cta-row">
-        <a class="btn primary grande" href="/app/">Probar Marea gratis</a>
-        <a class="btn grande" href="#instalar">Cómo instalarla en el teléfono</a>
-        <span class="note">Sin registrarte. Tus datos quedan en tu teléfono.</span>
+        <div class="telefono e5" aria-label="Así se ve la semana en Marea" role="img">
+          <div class="pantalla" aria-hidden="true">
+            <div class="t-top"><span class="eyebrow">Ciclo 2 · Fuerza</span><span class="kilo-mini" data-kilo="happy"></span></div>
+            <div class="t-sem"><b>Semana 6 de 16</b><span class="pill carga">Carga</span></div>
+            <span class="note">Fuerza máxima · 3 – 9 mar</span>
+            <dl class="week-goal">
+              <div><dt>Intensidad</dt><dd>80% 1RM</dd></div>
+              <div><dt>Esquema</dt><dd>4 × 5</dd></div>
+              <div><dt>RPE</dt><dd>8</dd></div>
+              <div><dt>Saltos</dt><dd>60 cont.</dd></div>
+            </dl>
+            <div class="t-ses">
+              <div class="t-ses-h"><b>Pierna · fuerza</b><span class="tag t-up">+3% vs plan</span></div>
+              <div class="t-ej"><span>Sentadilla</span><span class="sets num"><i>107,5×5</i><i>105×5</i><i>105×5</i><i>105×5</i></span></div>
+              <div class="t-ej"><span>Salto al cajón</span><span class="sets num"><i>5</i><i>5</i><i>5</i></span></div>
+              <div class="t-ej"><span>Peso muerto rumano</span><span class="sets num"><i>90×6</i><i>90×6</i><i>90×6</i></span></div>
+            </div>
+            <div class="t-aviso"><span>Subió tu 1RM estimado: <b>Sentadilla</b> <span class="num">135 → 140 kg</span></span><span class="t-btn">Actualizar</span></div>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <section class="card bloque" id="como" aria-labelledby="como-t">
-        <div class="kilo-edge" data-kilo="happy"></div>
-        <div class="eyebrow">Cómo funciona</div>
-        <h2 id="como-t" class="titulo">De lo que levantás hoy a lo que levantás en 16 semanas</h2>
+    <section class="pant" id="como" aria-labelledby="como-t">
+      <div class="wrap">
+        <p class="eyebrow">Tres pasos</p>
+        <h2 id="como-t" class="titulo">Del primer día al test, en tres pasos</h2>
         <ol class="pasos">
-          <li><span class="paso-n num">1</span><div><b>Contás cómo entrenás</b><p>Tus marcas, cuántos días entrenás, qué querés mejorar y si tenés una competencia. Si no sabés tu 1RM, tocás «No sé».</p></div></li>
-          <li><span class="paso-n num">2</span><div><b>Marea arma el ciclo</b><p>Fases, semanas de carga y de descarga, y los kilos de cada ejercicio, según tu nivel y cómo recuperás.</p></div></li>
-          <li><span class="paso-n num">3</span><div><b>Cargás tus series</b><p>Kilos y repeticiones al terminar. Marea las compara con lo planeado: si vas por debajo, te sugiere descargar; si vas por encima, te sube el 1RM.</p></div></li>
+          <li class="card"><span class="paso-n num">1</span><b>Contás cómo entrenás</b><p>Tus marcas, cuántos días entrenás, qué querés mejorar y si tenés una competencia. Si no sabés tu 1RM, tocás «No sé».</p></li>
+          <li class="card"><span class="paso-n num">2</span><b>Marea arma el ciclo y la rutina</b><p>Fases, semanas de carga y de descarga, ejercicios y kilos, según tu nivel, tu equipo y cómo recuperás.</p></li>
+          <li class="card"><span class="paso-n num">3</span><b>Cargás tus series</b><p>Kilos y repeticiones al terminar. Si vas por debajo, te sugiere descargar; si vas por encima, te sube el 1RM.</p></li>
         </ol>
-      </section>
+      </div>
+    </section>
 
-      <section class="muestra" aria-label="Así se ve">
-        <div class="card mini">
-          <div class="row" style="gap:8px"><b>Semana 6 de 16</b><span class="pill carga">Carga</span></div>
-          <span class="note">Fuerza máxima · 80% 1RM · RPE 8</span>
-          <div class="sum-row"><span>Sentadilla <span class="tag t-up">+3% vs plan</span></span><span class="num">107,5×5 105×5 105×5</span></div>
-          <div class="sum-row"><span>Press banca <span class="tag t-mid">en el plan</span></span><span class="num">82,5×5 82,5×5 82,5×5</span></div>
-          <div class="sum-row"><span>Salto vertical</span><span class="num">5 · 48 cm</span></div>
+    <!-- El momento de la página: las semanas del ciclo suben y bajan como una marea, una sola vez al llegar -->
+    <section class="pant oscura" id="ciclo" aria-labelledby="ciclo-t">
+      <div class="wrap">
+        <p class="eyebrow">El ciclo</p>
+        <h2 id="ciclo-t" class="titulo">Un ciclo de 16 semanas, semana por semana</h2>
+        <p class="parrafo">Cada barra es cuánto trabajo toca esa semana. Cada cuatro, una descarga para recuperar. A medida que sube la intensidad, baja el volumen. Al final, el test de tus marcas.</p>
+        <div class="marea-grande" id="marea" role="img" aria-label="Dieciséis barras: tres bloques de cuatro semanas de carga que suben, cada uno más bajo que el anterior, con una descarga al final de cada uno; la última semana es el test">
+          <div class="fases-top" aria-hidden="true"><span style="--c:5">Acumulación</span><span style="--c:5">Fuerza</span><span style="--c:5">Potencia</span><span style="--c:1">Test</span></div>
+          <div class="barras" aria-hidden="true"></div>
         </div>
-        <div class="card mini">
-          <div class="eyebrow">Hacia dónde vamos</div>
-          <div class="dest"><div class="dest-top"><b>Sentadilla</b><span class="num">135 → <b>145 kg</b></span></div><div class="track"><div class="fill" style="width:58%"></div></div></div>
-          <div class="dest"><div class="dest-top"><b>Dominadas con lastre</b><span class="num">20 → <b>27,5 kg</b></span></div><div class="track"><div class="fill" style="width:35%"></div></div></div>
-          <div class="dest"><div class="dest-top"><b>Salto vertical</b><span class="num">46 → <b>50 cm</b></span></div><div class="track"><div class="fill" style="width:44%"></div></div></div>
-        </div>
-        <div class="card mini">
-          <div class="eyebrow">La marea del ciclo</div>
-          <svg class="marea-mini" viewBox="0 0 320 110" role="img" aria-label="Barras de carga que suben y bajan por semana, con descargas cada cuatro semanas">
-            <g class="mm">
-              <rect x="6" y="38" width="14" height="62" rx="3" class="c"/><rect x="26" y="34" width="14" height="66" rx="3" class="c"/><rect x="46" y="30" width="14" height="70" rx="3" class="c"/><rect x="66" y="27" width="14" height="73" rx="3" class="c"/>
-              <rect x="86" y="66" width="14" height="34" rx="3" class="d"/>
-              <rect x="106" y="40" width="14" height="60" rx="3" class="c"/><rect x="126" y="44" width="14" height="56" rx="3" class="c"/><rect x="146" y="48" width="14" height="52" rx="3" class="c"/><rect x="166" y="52" width="14" height="48" rx="3" class="c"/>
-              <rect x="186" y="72" width="14" height="28" rx="3" class="d"/>
-              <rect x="206" y="54" width="14" height="46" rx="3" class="c"/><rect x="226" y="58" width="14" height="42" rx="3" class="c"/><rect x="246" y="62" width="14" height="38" rx="3" class="c"/><rect x="266" y="66" width="14" height="34" rx="3" class="c"/>
-              <rect x="286" y="80" width="14" height="20" rx="3" class="t"/>
-            </g>
-          </svg>
-          <span class="note">Carga, descarga y test: el trabajo sube y baja para que progreses sin quemarte.</span>
-        </div>
-      </section>
+        <div class="leyenda"><span><b class="c"></b>Carga</span><span><b class="d"></b>Descarga</span><span><b class="t"></b>Test o competencia</span></div>
+      </div>
+    </section>
 
-      <section class="card bloque" aria-labelledby="hace-t">
-        <div class="eyebrow">Lo que hace</div>
-        <h2 id="hace-t" class="titulo">Hecha para quien entrena con pesas y saltos</h2>
-        <ul class="hace">
-          <li><b>Periodización automática</b><span>Acumulación, fuerza, potencia y test, con descargas a tu ritmo. O el ritmo que elija tu entrenador.</span></li>
-          <li><b>Registro por serie</b><span>Kilos, repeticiones, lastre, saltos y lanzamientos. Más de 60 ejercicios para elegir, y los tuyos.</span></li>
-          <li><b>Compara con el plan</b><span>Cada entrenamiento te dice si quedaste arriba, en línea o abajo de lo planeado.</span></li>
-          <li><b>Proyección al cierre</b><span>Hasta dónde llegás si seguís el plan, y si tu objetivo es alcanzable en este ciclo.</span></li>
-          <li><b>Hacia una competencia</b><span>Cargás la fecha y el ciclo se arma hacia atrás para llegar en tu mejor momento.</span></li>
-          <li><b>Funciona sin internet</b><span>Se instala como una app y abre en el gimnasio aunque no haya señal.</span></li>
-        </ul>
-      </section>
+    <section class="pant" id="funciones" aria-labelledby="fun-t">
+      <div class="wrap">
+        <p class="eyebrow">Funciones</p>
+        <h2 id="fun-t" class="titulo">Hecha para quien entrena con pesas y saltos</h2>
+        <div class="bento">
+          <article class="card b-ancha">
+            <h3>Cada entrenamiento contra el plan</h3>
+            <p>Te dice si quedaste arriba, en línea o abajo de lo planeado.</p>
+            <div class="frag">
+              <div class="sum-row"><span>Sentadilla</span><span class="tag t-up">+3% vs plan</span></div>
+              <div class="sum-row"><span>Press banca</span><span class="tag t-mid">en el plan</span></div>
+              <div class="sum-row"><span>Dominadas</span><span class="tag t-down">−6% vs plan</span></div>
+            </div>
+          </article>
+          <article class="card">
+            <h3>Proyección al cierre</h3>
+            <p>Hasta dónde llegás si seguís el plan.</p>
+            <div class="frag">
+              <div class="dest"><div class="dest-top"><b>Sentadilla</b><span class="num">135 → <b>145 kg</b></span></div><div class="track"><div class="fill" style="width:58%"></div></div></div>
+              <div class="dest"><div class="dest-top"><b>Salto vertical</b><span class="num">46 → <b>50 cm</b></span></div><div class="track"><div class="fill" style="width:44%"></div></div></div>
+            </div>
+          </article>
+          <article class="card">
+            <h3>Vacaciones y lesiones</h3>
+            <p>El plan se corre y, al volver, te dice si seguir o empezar de nuevo.</p>
+            <div class="frag">
+              <div class="pz-fila"><span class="pz-dot vacaciones"></span><span><b>Vacaciones</b> · 3 semanas<br><span class="note num">4 – 24 ene · retomás con la semana 10</span></span></div>
+            </div>
+          </article>
+          <article class="card">
+            <h3>Hacia una competencia</h3>
+            <p>Cargás la fecha y el ciclo se arma hacia atrás para llegar en tu mejor momento.</p>
+            <div class="frag comp"><span class="num grande-n">9</span><span>semanas para el torneo<br><span class="note">pico en la semana 8</span></span></div>
+          </article>
+          <article class="card">
+            <h3>Registro por serie</h3>
+            <p>Kilos, repeticiones, lastre, saltos y lanzamientos, y tus propios ejercicios.</p>
+            <div class="frag series"><span class="num">100 kg</span><span class="num">× 5</span><span class="num">RPE 8</span></div>
+          </article>
+          <article class="card b-ancha">
+            <h3>Funciona sin internet</h3>
+            <p>Se instala como una app y abre en el gimnasio aunque no haya señal. Sin cuenta, sin publicidad: todo queda guardado en tu teléfono.</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
-      <section class="card bloque" id="instalar" aria-labelledby="inst-t">
-        <div class="kilo-edge" data-kilo="focus"></div>
-        <div class="eyebrow">Instalarla</div>
-        <h2 id="inst-t" class="titulo">Tenela en la pantalla de inicio</h2>
-        <div class="cols">
-          <div>
+    <section class="pant" id="instalar" aria-labelledby="inst-t">
+      <div class="wrap">
+        <p class="eyebrow">Instalarla</p>
+        <h2 id="inst-t" class="titulo">Marea en la pantalla de inicio</h2>
+        <div class="inst">
+          <div class="card">
             <h3>iPhone</h3>
             <ol class="lista">
               <li>Abrí esta página en <b>Safari</b>.</li>
@@ -123,7 +170,7 @@
               <li>Elegí <b>Agregar a inicio</b> y después <b>Agregar</b>.</li>
             </ol>
           </div>
-          <div>
+          <div class="card">
             <h3>Android</h3>
             <ol class="lista">
               <li>Abrí esta página en <b>Chrome</b>.</li>
@@ -132,23 +179,26 @@
             </ol>
           </div>
         </div>
-        <div class="row" style="margin-top:16px"><a class="btn primary" href="/app/">Abrir Marea</a></div>
-      </section>
+      </div>
+    </section>
 
-      <section class="card bloque" aria-labelledby="priv-t">
-        <div class="eyebrow">Tus datos</div>
-        <h2 id="priv-t" class="titulo">Lo que entrenás es tuyo</h2>
-        <p class="parrafo">Marea no tiene cuentas ni servidores con tus datos: todo lo que cargás queda guardado en tu teléfono. No hay publicidad ni seguimiento. Podés descargar un respaldo cuando quieras y borrarlo todo con un toque.</p>
-        <p><a href="/privacidad">Leer la política de privacidad</a></p>
-      </section>
-    </main>
+    <section class="pant cierre" aria-labelledby="cierre-t">
+      <div class="wrap">
+        <div class="kilo-cierre" data-kilo="happy"></div>
+        <h2 id="cierre-t" class="titulo">Tu próximo ciclo, armado en dos minutos</h2>
+        <p class="parrafo">Lo que entrenás es tuyo: Marea no tiene cuentas ni servidores con tus datos. Descargás un respaldo cuando quieras. <a class="link" href="/privacidad">Leer la política de privacidad</a></p>
+        <a class="btn primary grande" href="/app/">Armar mi plan gratis</a>
+      </div>
+    </section>
+  </main>
 
-    <footer class="site-foot">
+  <footer class="site-foot">
+    <div class="wrap foot-in">
       <span>© 2026 Marea</span>
-      <a href="/privacidad">Privacidad</a>
-      <a href="/app/">Abrir la app</a>
-    </footer>
-  </div>
+      <a class="link" href="/privacidad">Privacidad</a>
+      <a class="link" href="/app/">Abrir la app</a>
+    </div>
+  </footer>
   <script type="module" src="js/sitio.js"></script>
 </body>
 </html>
