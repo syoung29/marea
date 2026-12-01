@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Marea · nueva</title>
+  <meta name="description" content="Marea rediseñada: tu semana, la barra en 3D con tus discos, el ciclo y tu progreso.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d161b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap">
+  <link rel="stylesheet" href="/nueva/estilo.css">
+</head>
+<body>
+  <a class="saltar" href="#main">Ir al contenido</a>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="logo" href="#hoy" aria-label="Marea, hoy">
+        <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 13c4 0 4-8 8-8s4 8 8 8 4-8 8-8 4 8 8 8" fill="none" stroke="#eea04c" stroke-width="2.6" stroke-linecap="round"/><path d="M1 18c4 0 4-4 8-4s4 4 8 4 4-4 8-4 4 4 8 4" fill="none" stroke="#4dc2b4" stroke-width="2.6" stroke-linecap="round"/></svg>
+        marea
+      </a>
+      <nav id="nav-links" class="nav-links" aria-label="Pantallas"></nav>
+      <a class="nav-clasica" href="/app/">Versión clásica</a>
+    </div>
+  </header>
+  <main id="main"></main>
+  <nav id="barra-tabs" class="barra-tabs" aria-label="Pantallas"></nav>
+  <div id="hoja"></div>
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+  <noscript>Marea necesita JavaScript.</noscript>
+  <script type="module" src="/nueva/app.js"></script>
+</body>
+</html>

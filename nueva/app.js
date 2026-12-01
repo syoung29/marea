@@ -1,0 +1,401 @@
+// Marea nueva: la app entera rediseñada desde cero, con las piezas del kit de taste-skill.
+// Usa los mismos datos que la versión clásica (mismo perfil, mismas series): lo que cargás acá aparece allá y al revés.
+// Pantallas: Hoy (la barra en 3D con tus discos), Ciclo, Progreso y Pausas. Para editar tu perfil o la rutina, la clásica.
+import { esc, r25, iso, parse, lunes, addD, fd, fmt, nid } from '/js/util.js';
+import { ejDe, MARCAS, SALTOS, registrarPropios } from '/js/ejercicios.js';
+import { ENFOQUES, generar, objetivoEj, rpeTxt, rendimientoSemana, veredictoSemana, records, puntosLift, puntosSalto, proyeccionAjustada, mejorSerie, ultimaEntrada, semanaDelPlan, lunesDeSemana, cortesDe, recomendarVuelta } from '/js/motor.js';
+import { kilo } from '/js/mascotas.js';
+import { montarBarra, textoPorLado } from './barra.js';
+
+const KIT = '/movida/assets/';
+const PALETA = { bg: '#0d161b', surface: '#152229', ink: '#e4edef', muted: '#93a5ac', accent: '#eea04c', accentInk: '#0d161b' };
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+
+/* ---------------- Datos: el mismo perfil que la clásica ---------------- */
+const LS = 'marea.datos', lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const perfilId = lsGet('marea.activo') || 'principal', clave = perfilId === 'principal' ? LS : `${LS}.${perfilId}`;
+let state = null;
+try { const s = lsGet(clave); if (s) state = JSON.parse(s); } catch (e) { state = null; }
+if (state) {
+  state.propios = state.propios || [];
+  state.ciclos.forEach(cy => { cy.logs = cy.logs || {}; cy.saltos = cy.saltos || []; cy.inicioRM = cy.inicioRM || { ...cy.snap.perfil.rm, ...cy.snap.perfil.salto }; });
+  registrarPropios(state.propios);
+}
+const guardar = () => { try { localStorage.setItem(clave, JSON.stringify(state)); return true; } catch (e) { aviso('No se pudo guardar: el teléfono no tiene lugar.'); return false; } };
+const activo = () => state.ciclos[state.ciclos.length - 1];
+const planDe = cy => generar(cy, state.ciclos);
+const TIPO = { carga: 'Carga', descarga: 'Descarga', test: 'Test' };
+const MOTIVOS = { vacaciones: 'Vacaciones', lesion: 'Lesión', otro: 'Sin entrenar' };
+const corto = k => ejDe(k).n.replace(/ \(.*\)/, '');
+const esPlio = e => { const t = ejDe(e).t; return t === 'salto' || t === 'lanzamiento'; };
+const semana = (cy, plan) => { const { raw, pausa } = semanaDelPlan(cy, new Date()); return { raw, pausa, c: Math.max(0, Math.min(plan.weeks.length - 1, raw)) }; };
+const finCorte = c => addD(lunes(parse(c.desde)), c.semanas * 7 - 1);
+
+/* ---------------- Piezas del kit: efectos, números que ruedan, título líquido ---------------- */
+let vivos = [];   // controladores a liberar al cambiar de pantalla (WebGL)
+const kitFx = () => import(KIT + 'effects/fx.js');
+const kitRueda = () => Promise.all([import(KIT + 'moments/counter-rolls/moment.js'), import(KIT + 'moments/lib.js')]);
+async function fondo(el, efecto, seed) {
+  if (!el) return;
+  try { const fx = await kitFx(); const c = await fx.mount(el, efecto, { palette: PALETA, seed }); if (c) vivos.push(c); } catch (e) { /* sin WebGL: queda el color */ }
+}
+async function ruedan(root) {
+  if (REDUCE.matches) return;
+  try {
+    const [cr, lib] = await kitRueda();
+    root.querySelectorAll('[data-rueda]').forEach(el => { if (/\d/.test(el.textContent)) { el.dataset.count = ''; cr.default(el, { duration: 1400, stagger: 80 }, lib); } });
+  } catch (e) { /* quedan quietos */ }
+}
+async function liquido(el) {
+  if (!el || REDUCE.matches || matchMedia('(pointer: coarse)').matches) return;
+  try { window.__momentsManual = true; const mo = await import(KIT + 'moments/moments.js'); el.dataset.moment = 'liquid-type'; el.dataset.momentOpts = '{"strength":0.8,"radius":0.3}'; mo.mount(el); } catch (e) { /* queda quieto */ }
+}
+function liberar() { vivos.forEach(c => { try { c.destroy && c.destroy(); } catch (e) { /* ya estaba */ } }); vivos = []; }
+
+/* ---------------- Ruteo ---------------- */
+const PANTALLAS = [['hoy', 'Hoy'], ['ciclo', 'Ciclo'], ['progreso', 'Progreso'], ['pausas', 'Pausas']];
+const ICONOS = {
+  hoy: '<path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  ciclo: '<path d="M4 20V10M9 20V6M14 20v-8M19 20V4"/>',
+  progreso: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  pausas: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'
+};
+const ruta = () => { const r = location.hash.slice(1); return PANTALLAS.some(([k]) => k === r) ? r : 'hoy'; };
+
+function nav() {
+  const r = ruta();
+  $('#nav-links').innerHTML = PANTALLAS.map(([k, n]) => `<a href="#${k}" class="nl ${r === k ? 'on' : ''}" ${r === k ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  $('#barra-tabs').innerHTML = PANTALLAS.map(([k, n]) => `<a href="#${k}" class="bt ${r === k ? 'on' : ''}" ${r === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg><span>${n}</span></a>`).join('');
+}
+
+function render(animar = true) {
+  liberar();
+  nav();
+  const main = $('#main');
+  if (!state) { main.innerHTML = sinDatos(); fondo($('#hero-fx'), 'line-engraving', 4821); return; }
+  const cy = activo(), plan = planDe(cy), r = ruta();
+  main.innerHTML = ({ hoy: pHoy, ciclo: pCiclo, progreso: pProgreso, pausas: pPausas })[r](plan, cy);
+  if (animar && !REDUCE.matches) { main.classList.remove('entra'); void main.offsetWidth; main.classList.add('entra'); }
+  // Lo que se mueve en cada pantalla
+  const f = $('#hero-fx'); if (f) fondo(f, f.dataset.efecto, +f.dataset.seed || 7);
+  const b = $('#barra3d'); if (b) { const c = montarBarra(b, +b.dataset.kg); if (c) vivos.push(c); }
+  ruedan(main);
+  liquido($('.hero h1'));
+  if (r === 'ciclo') ola();
+  if (r === 'progreso') trazos();
+}
+addEventListener('hashchange', () => { render(); scrollTo({ top: 0, behavior: REDUCE.matches ? 'auto' : 'smooth' }); });
+
+/* ---------------- Sin datos: invitación a armar el plan ---------------- */
+function sinDatos() {
+  return `<section class="hero hero--solo"><div class="hero-fx" id="hero-fx" data-efecto="line-engraving"></div>
+    <div class="wrap hero-in"><div class="hero-txt">
+      <p class="eyebrow">Marea nueva</p>
+      <h1>Todavía no tenés un plan</h1>
+      <p class="lead">Armalo en dos minutos con las preguntas de la versión clásica. Después volvés acá y lo ves todo así.</p>
+      <div class="acciones"><a class="btn primary" href="/app/">Armar mi plan ${flecha}</a></div>
+    </div></div></section>`;
+}
+const flecha = '<svg class="fl" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h8M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+
+/* ---------------- HOY ---------------- */
+function proxima(plan, cy, c) {
+  const logs = (cy.logs || {})[c] || {}, w = plan.weeks[c];
+  const s = state.rutina.find(x => !logs[x.id]) || null;
+  // El básico del día: el primer ejercicio con kilos calculados
+  let main = null;
+  if (s) {
+    const nP = s.items.filter(it => esPlio(it.e)).length;
+    for (const it of s.items) { const o = objetivoEj(plan, w, it.e, nP, it.esq); if (o.conRM && ejDe(it.e).t === 'carga') { main = { it, o }; break; } }
+  }
+  return { s, main };
+}
+function pHoy(plan, cy) {
+  const { raw, pausa, c } = semana(cy, plan), N = plan.weeks.length, w = plan.weeks[c], logs = (cy.logs || {})[c] || {};
+  const hechos = state.rutina.filter(s => logs[s.id]).length, { s, main } = proxima(plan, cy, c);
+  const nom = state.perfil.nombre || '', h = new Date().getHours(), saludo = h < 12 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+  const kg = main ? main.o.kg : 60;
+  const recs = records(plan, cy);
+  const ver = veredictoSemana(plan, cy, c);
+  let titulo, lead;
+  if (pausa) { titulo = `${MOTIVOS[pausa.motivo] || 'Pausa'} hasta el ${fd(finCorte(pausa))}`; lead = `El plan te espera: retomás con la semana ${c + 1}.`; }
+  else if (raw < 0) { titulo = `Arrancás el ${fd(parse(cy.inicio))}`; lead = 'Ya podés mirar lo que viene.'; }
+  else if (raw >= N) { titulo = 'Terminaste el ciclo'; lead = 'Cerralo en la versión clásica con tus marcas del test y arrancá el próximo.'; }
+  else if (!s) { titulo = 'Semana completa'; lead = `Hiciste los ${hechos} entrenamientos. ${ver ? ver.txt + '.' : ''}`; }
+  else { titulo = `Hoy: ${esc(s.nombre)}`; lead = main ? `${esc(corto(main.it.e))} ${main.o.sets} × ${main.o.reps} con <b>${fmt(main.o.kg, 'kg')}</b>. En la barra: ${textoPorLado(main.o.kg)} por lado.` : esc(s.items.map(it => corto(it.e)).join(' · ')); }
+  const goal = w.tipo === 'test' ? [['Básicos', 'Test 1RM']] : [['Intensidad', `${Math.round(w.int)}%`], ['Esquema', `${w.sets}×${w.reps}`], ['RPE', w.tipo === 'descarga' ? '6' : rpeTxt(w)]];
+  if (w.plyo) goal.push(['Saltos', `${w.plyo.c}`]);
+  return `
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="hero-fx" id="hero-fx" data-efecto="line-engraving" data-seed="4821"></div>
+    <div class="wrap hero-in">
+      <div class="hero-txt">
+        <p class="eyebrow">${saludo}${nom ? ', ' + esc(nom) : ''} · Semana ${c + 1} de ${N} · <span class="pt ${w.tipo}">${TIPO[w.tipo]}</span></p>
+        <h1 id="hero-h">${titulo}</h1>
+        <p class="lead">${lead}</p>
+        <div class="acciones">
+          ${s && !pausa && raw >= 0 && raw < N ? `<button class="btn primary" data-act="cargar" data-s="${s.id}">Cargar el entrenamiento ${flecha}</button>` : ''}
+          <a class="btn" href="#ciclo">Ver el ciclo</a>
+        </div>
+      </div>
+      <div class="hero-obj">
+        <div class="barra3d" id="barra3d" data-kg="${kg}" aria-label="La barra con ${fmt(kg, 'kg')}"></div>
+        <p class="barra-txt"><span class="num" data-rueda>${fmt(kg, '')}</span> kg <span>· ${textoPorLado(kg)} por lado</span></p>
+      </div>
+    </div>
+  </section>
+  ${recs.length ? `<section class="wrap"><div class="aviso-rm"><span class="kilo-mini">${kilo('', 'happy')}</span><span>Con lo que cargaste, subió tu 1RM estimado: ${recs.map(r => `<b>${esc(corto(r.k))}</b> <span class="num">${state.perfil.rm[r.k] > 0 ? fmt(state.perfil.rm[r.k], '') + ' → ' : ''}${fmt(r.v, 'kg')}</span>`).join(' · ')}</span><button class="btn primary sm" data-act="usarRM" data-rs="${recs.map(r => r.k + ':' + r.v).join(',')}">Actualizar</button></div></section>` : ''}
+  <section class="wrap bloque" aria-labelledby="sem-h">
+    <div class="cab"><h2 id="sem-h">Esta semana <span class="muted">${esc(plan.fases[w.fase].n)} · ${fd(lunesDeSemana(cy, c))} – ${fd(addD(lunesDeSemana(cy, c), 6))}</span></h2>${ver ? `<span class="chip ${ver.cls}">${ver.txt}</span>` : ''}</div>
+    <div class="stats">${goal.map(([a, b]) => `<div class="stat"><span class="stat-l">${a}</span><span class="stat-n num" data-rueda>${b}</span></div>`).join('')}</div>
+  </section>
+  <section class="wrap bloque" aria-labelledby="ses-h">
+    <div class="cab"><h2 id="ses-h">Tus entrenamientos <span class="muted">${hechos} de ${state.rutina.length} cargados</span></h2></div>
+    <div class="sesiones">${state.rutina.map((x, i) => tarjetaSesion(plan, cy, c, x, i, logs[x.id])).join('') || '<p class="muted">Tu rutina está vacía: armala en la versión clásica.</p>'}</div>
+  </section>
+  ${frase()}`;
+}
+function tarjetaSesion(plan, cy, wi, s, i, lg) {
+  const rend = lg ? rendimientoSemana(plan, cy, wi).filter(r => r.sid === s.id && r.ratio != null) : [];
+  const m = rend.length ? rend.reduce((a, x) => a + x.ratio, 0) / rend.length : null;
+  const tag = m == null ? '' : m >= 1.005 ? `<span class="chip t-up">+${Math.round((m - 1) * 100) || 1}% vs plan</span>` : m >= .95 ? '<span class="chip t-mid">en el plan</span>' : `<span class="chip t-down">−${Math.round((1 - m) * 100)}% vs plan</span>`;
+  return `<button class="ses ${lg ? 'hecha' : ''}" data-act="cargar" data-s="${s.id}">
+    <span class="ses-top"><span class="ses-n num">${lg ? '✓' : i + 1}</span>${tag}</span>
+    <b>${esc(s.nombre)}</b>
+    <span class="muted">${s.items.map(it => esc(corto(it.e))).join(' · ')}</span>
+    <span class="ses-pie">${lg ? 'Cargado el ' + fd(parse(lg.fecha)) + ' · editar' : 'Cargar'} ${flecha}</span>
+  </button>`;
+}
+function frase() {
+  return `<section class="frase"><div class="wrap"><p class="grande" data-liquido>Entrená en mareas</p><p class="muted">Semanas que suben, una que baja para recuperar, y vuelta a subir.</p></div></section>`;
+}
+
+/* ---------------- Cargar un entrenamiento: hoja completa ---------------- */
+function hoja(sid) {
+  const cy = activo(), plan = planDe(cy), { c } = semana(cy, plan), w = plan.weeks[c], s = state.rutina.find(x => x.id === sid); if (!s) return;
+  const lg = ((cy.logs || {})[c] || {})[sid], nP = s.items.filter(it => esPlio(it.e)).length, P = plan.p.peso || 0;
+  const bloques = s.items.map(it => {
+    const d = ejDe(it.e), o = objetivoEj(plan, w, it.e, nP, it.esq), g = lg && lg.ej[it.id] && lg.ej[it.id].e === it.e ? lg.ej[it.id] : null;
+    const prev = ultimaEntrada(cy, it.e, c), n = Math.max(g ? g.s.length : 0, o.sets || 3);
+    const prevKg = prev && (d.t === 'carga' || d.t === 'lastre') ? (mejorSerie(prev, P) || {}).kg : null;
+    const fila = k => {
+      const x = g ? g.s[k] : null, inp = (f, v, ph, lbl, step) => `<input type="number" inputmode="decimal" step="${step}" min="0" data-f="${f}" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${lbl}, serie ${k + 1}">`;
+      if (d.t === 'salto' || d.t === 'lanzamiento') return `<div class="serie"><span class="si num">${k + 1}</span>${inp('reps', x && x.reps, o.reps, 'Repeticiones', 1)}<span>reps</span>${d.marca ? inp('marca', x && x.marca, '', 'Marca', .5) + `<span>${d.marca}</span>` : ''}</div>`;
+      if (d.t === 'tiempo') return `<div class="serie"><span class="si num">${k + 1}</span>${inp('seg', x && x.seg, o.seg || 30, 'Segundos', 5)}<span>seg</span></div>`;
+      const ph = o.conRM ? o.kg : prevKg != null ? prevKg : d.t === 'lastre' ? 0 : '';
+      return `<div class="serie"><span class="si num">${k + 1}</span>${inp('kg', x && x.kg, ph, 'Kilos', .5)}<span>${d.t === 'lastre' ? 'kg lastre' : 'kg'} ×</span>${inp('reps', x && x.reps, o.reps, 'Repeticiones', 1)}<span>reps</span></div>`;
+    };
+    return `<div class="ej ${lg && lg.ej[it.id] && lg.ej[it.id].skip ? 'skip' : ''}" data-i="${it.id}" data-e="${it.e}">
+      <div class="ej-cab"><b>${esc(d.n)}</b><label class="skipl"><input type="checkbox" data-skip ${lg && lg.ej[it.id] && lg.ej[it.id].skip ? 'checked' : ''}> No lo hice</label></div>
+      <p class="muted">${o.texto}${prev ? ` · la última vez: ${esc(prev.s.map(x => x.kg != null && x.reps ? `${x.kg}×${x.reps}` : x.reps || x.seg || '').filter(Boolean).slice(0, 3).join(' '))}` : ''}</p>
+      <div class="series">${Array.from({ length: n }, (_, k) => fila(k)).join('')}</div>
+      <button type="button" class="mas" data-act="masSerie">+ Serie</button>
+    </div>`;
+  }).join('');
+  $('#hoja').innerHTML = `<div class="hoja-fondo" data-act="cerrarHoja"></div>
+    <form class="hoja" id="hoja-form" data-s="${sid}" data-w="${c}" role="dialog" aria-modal="true" aria-labelledby="hoja-h" tabindex="-1" novalidate>
+      <div class="hoja-cab"><div><p class="eyebrow">Semana ${c + 1} · ${TIPO[w.tipo]}</p><h2 id="hoja-h">${esc(s.nombre)}</h2></div><button type="button" class="x" data-act="cerrarHoja" aria-label="Cerrar">×</button></div>
+      ${w.plyo && nP ? `<p class="muted">Saltos y lanzamientos primero, frescos: <b>${w.plyo.c} contactos</b> en total.</p>` : ''}
+      ${bloques}
+      <p class="err" hidden></p>
+      <div class="hoja-pie"><button type="button" class="btn" data-act="sugerido">Completar con lo sugerido</button><button type="submit" class="btn primary">Guardar ${flecha}</button></div>
+    </form>`;
+  document.documentElement.classList.add('con-hoja');
+  $('#hoja-form').focus();
+}
+const cerrarHoja = () => { $('#hoja').innerHTML = ''; document.documentElement.classList.remove('con-hoja'); };
+function guardarHoja(f) {
+  const cy = activo(), wi = +f.dataset.w, sid = f.dataset.s, s = state.rutina.find(x => x.id === sid), ej = {}; let n = 0, salt = 0;
+  f.querySelectorAll('.ej').forEach(div => {
+    const it = s.items.find(x => x.id === div.dataset.i); if (!it) return;
+    const e = div.dataset.e, d = ejDe(e);
+    if (div.querySelector('[data-skip]').checked) { ej[it.id] = { e, s: [], skip: true }; salt++; return; }
+    const rows = [...div.querySelectorAll('.serie')], v = (r, k) => { const x = r.querySelector(`[data-f="${k}"]`); return x ? x.value.trim() : ''; };
+    let sets;
+    if (d.t === 'salto' || d.t === 'lanzamiento') sets = rows.map(r => ({ reps: parseInt(v(r, 'reps')) || 0, marca: parseFloat(v(r, 'marca')) || null })).filter(x => x.reps > 0);
+    else if (d.t === 'tiempo') sets = rows.map(r => ({ seg: parseInt(v(r, 'seg')) || 0 })).filter(x => x.seg > 0);
+    else if (d.t === 'lastre') sets = rows.map(r => ({ kg: parseFloat(v(r, 'kg')) || 0, reps: parseInt(v(r, 'reps')) || 0 })).filter(x => x.reps > 0);
+    else sets = rows.map(r => { const k = v(r, 'kg'); return { kg: k === '' ? null : parseFloat(k) || 0, reps: parseInt(v(r, 'reps')) || 0 }; }).filter(x => x.reps > 0 && x.kg != null);
+    if (!sets.length) return;
+    const en = { e, s: sets }; if (it.esq) en.esq = it.esq;
+    ej[it.id] = en; n += sets.length;
+  });
+  if (!n && !salt) { const er = f.querySelector('.err'); er.textContent = 'Cargá al menos una serie con kilos y repeticiones, o marcá lo que no hiciste.'; er.hidden = false; return; }
+  cy.logs[wi] = cy.logs[wi] || {}; cy.logs[wi][sid] = { fecha: iso(new Date()), ej };
+  if (!guardar()) return;
+  const plan = planDe(cy), r = rendimientoSemana(plan, cy, wi).filter(x => x.sid === sid && x.ratio != null);
+  let msg = '¡Entrenamiento guardado!';
+  if (r.length) { const m = r.reduce((a, x) => a + x.ratio, 0) / r.length, pc = Math.round((m - 1) * 100); msg = pc >= 1 ? `¡Guardado! ${pc}% arriba de lo planeado.` : pc <= -5 ? `Guardado. ${-pc}% abajo de lo planeado.` : '¡Guardado! Justo en lo planeado.'; }
+  cerrarHoja(); render(false); aviso(msg);
+}
+
+/* ---------------- CICLO ---------------- */
+let semSel = null;
+function pCiclo(plan, cy) {
+  const { raw, c } = semana(cy, plan), N = plan.weeks.length, max = Math.max(...plan.weeks.map(w => w.vol || w.sets * w.reps || 1));
+  if (semSel == null || semSel >= N) semSel = c;
+  const sw = plan.weeks[semSel], fases = plan.fases.map((f, i) => ({ f, n: plan.weeks.filter(w => w.fase === i).length })).filter(x => x.n);
+  const prox = plan.weeks.findIndex((x, i) => i > c && x.tipo !== 'carga');
+  const fin = addD(lunesDeSemana(cy, N - 1), 6);
+  return `
+  <section class="hero hero--corto" aria-labelledby="ci-h">
+    <div class="hero-fx" id="hero-fx" data-efecto="dot-terrain" data-seed="31"></div>
+    <div class="wrap hero-in"><div class="hero-txt">
+      <p class="eyebrow">Ciclo ${state.ciclos.length} · ${esc(ENFOQUES[plan.p.enfoque])}</p>
+      <h1 id="ci-h">${N} semanas, hasta el ${fd(fin)}</h1>
+      <p class="lead">${plan.L} de carga y 1 de descarga. ${prox > 0 ? `Próxima descarga: semana ${prox + 1}.` : ''}${plan.comp ? ` Armado hacia ${esc(plan.comp.nombre)}.` : ''}</p>
+    </div></div>
+  </section>
+  <section class="wrap bloque" aria-labelledby="ola-h">
+    <div class="cab"><h2 id="ola-h">La marea del ciclo <span class="muted">Cada barra es el trabajo de una semana. Tocá una para ver qué tiene.</span></h2></div>
+    <div class="ola" id="ola">
+      <div class="ola-fases" style="grid-template-columns:${fases.map(x => x.n + 'fr').join(' ')}">${fases.map(x => `<span>${esc(x.f.n)}</span>`).join('')}</div>
+      <div class="ola-barras" style="grid-template-columns:repeat(${N},1fr)">${plan.weeks.map((w, i) => {
+        const v = w.tipo === 'test' ? .3 : Math.max(.22, (w.vol || w.sets * w.reps || 1) / max);
+        return `<button class="ob ${w.tipo} ${raw >= 0 && i < c ? 'pasada' : ''} ${i === c && raw >= 0 && raw < N ? 'hoy' : ''} ${i === semSel ? 'sel' : ''}" style="--h:${Math.round(v * 100)}%;--dl:${i * 40}ms" data-act="semana" data-i="${i}" aria-label="Semana ${i + 1}: ${TIPO[w.tipo]}"><i></i></button>`;
+      }).join('')}</div>
+      <div class="ola-ejes"><span>Semana 1</span><span>Semana ${N}</span></div>
+    </div>
+    <div class="sem-det">
+      <div><p class="eyebrow">Semana ${semSel + 1} · ${fd(lunesDeSemana(cy, semSel))}</p><h3>${TIPO[sw.tipo]} · ${esc(plan.fases[sw.fase].n)}</h3></div>
+      <div class="stats">${(sw.tipo === 'test' ? [['Básicos', 'Test 1RM']] : [['Intensidad', `${Math.round(sw.int)}%`], ['Esquema', `${sw.sets}×${sw.reps}`], ['RPE', sw.tipo === 'descarga' ? '6' : rpeTxt(sw)]]).concat(sw.plyo ? [['Saltos', `${sw.plyo.c}`]] : []).map(([a, b]) => `<div class="stat"><span class="stat-l">${a}</span><span class="stat-n num">${b}</span></div>`).join('')}</div>
+    </div>
+  </section>
+  <section class="wrap bloque" aria-labelledby="fa-h">
+    <div class="cab"><h2 id="fa-h">Las fases</h2></div>
+    <div class="fases">${plan.fases.map((f, i) => ({ f, i, ws: plan.weeks.map((w, k) => [w, k]).filter(([w]) => w.fase === i) })).filter(x => x.ws.length).map((x, j) => `
+      <article class="fase"><span class="fase-n num">0${j + 1}</span><h3>${esc(x.f.n)}</h3><p class="muted">Semanas ${x.ws[0][1] + 1}–${x.ws[x.ws.length - 1][1] + 1}</p><p>${esc(x.f.obj)}</p></article>`).join('')}</div>
+  </section>`;
+}
+// Las barras suben una vez al abrir la pantalla
+function ola() { const o = $('#ola'); if (!o || REDUCE.matches) return; o.classList.add('lista'); requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add('sube'))); }
+
+/* ---------------- PROGRESO ---------------- */
+function pProgreso(plan, cy) {
+  const p = plan.p, keys = [...MARCAS.filter(k => p.rm[k] > 0 || puntosLift(plan, cy, k).length), ...SALTOS.filter(k => p.salto[k] > 0 || puntosSalto(cy, k).length)];
+  const tarjetas = keys.map((k, n) => {
+    const isJ = SALTOS.includes(k), u = isJ ? 'cm' : 'kg', pts = isJ ? puntosSalto(cy, k) : puntosLift(plan, cy, k);
+    const start = (cy.inicioRM || {})[k] || 0, now = pts.length ? Math.max(...pts.map(x => x.v)) : start, pr = proyeccionAjustada(plan, cy, k);
+    const red = v => isJ ? Math.round(v) : r25(v), diff = start > 0 ? red(now) - red(start) : 0;
+    const proj = pr ? red(pr.proj) : red(now), meta = Math.max(proj, red(now)), fill = meta > start && start > 0 ? Math.min(1, Math.max(0, (now - start) / (meta - start))) : 0;
+    return `<article class="lift ${n === 0 ? 'ancha' : ''}">
+      <div class="lift-cab"><h3>${esc(corto(k))}</h3>${diff ? `<span class="chip ${diff > 0 ? 't-up' : 't-down'}">${diff > 0 ? '+' : ''}${fmt(diff, u)}</span>` : ''}</div>
+      <p class="lift-n"><span class="num" data-rueda>${fmt(red(now), '')}</span><span class="u">${u}</span></p>
+      <p class="muted">${pts.length ? (isJ ? 'Mejor marca' : '1RM estimado') + ' del ciclo' : 'Tu marca al empezar'}${start && pts.length ? ` · arrancaste en ${fmt(red(start), u)}` : ''}</p>
+      ${spark(pts)}
+      <div class="lift-meta"><span>Proyección al cierre</span><b class="num">${fmt(proj, u)}</b></div>
+      <div class="pista"><i style="--w:${Math.round(fill * 100)}%"></i></div>
+    </article>`;
+  }).join('');
+  return `
+  <section class="hero hero--corto" aria-labelledby="pr-h">
+    <div class="hero-fx" id="hero-fx" data-efecto="caustics" data-seed="12"></div>
+    <div class="wrap hero-in"><div class="hero-txt">
+      <p class="eyebrow">Progreso del ciclo ${state.ciclos.length}</p>
+      <h1 id="pr-h">Cómo vas</h1>
+      <p class="lead">Cada serie que cargás estima tu 1RM. La proyección aprende de lo que venís haciendo.</p>
+    </div></div>
+  </section>
+  <section class="wrap bloque"><div class="lifts">${tarjetas || '<p class="muted">Cuando cargues tus primeros entrenamientos, acá vas a ver cómo suben tus marcas.</p>'}</div></section>`;
+}
+function spark(pts) {
+  if (pts.length < 2) return '<div class="spark vacia"></div>';
+  const W = 320, H = 70, xs = pts.map(p => p.x), vs = pts.map(p => p.v), x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...vs), hi = Math.max(...vs) || 1;
+  const X = x => 4 + (x - x0) / Math.max(1e-6, x1 - x0) * (W - 8), Y = v => H - 6 - (v - lo) / Math.max(1e-6, hi - lo) * (H - 14);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d="${d} L${X(last.x).toFixed(1)} ${H} L${X(pts[0].x).toFixed(1)} ${H}Z"/><path class="sp-linea" d="${d}" pathLength="1"/><circle cx="${X(last.x).toFixed(1)}" cy="${Y(last.v).toFixed(1)}" r="4"/></svg>`;
+}
+function trazos() { if (REDUCE.matches) return; $$('.sp-linea').forEach((p, i) => { p.style.animationDelay = (i * 0.12) + 's'; p.classList.add('dibuja'); }); }
+
+/* ---------------- PAUSAS ---------------- */
+function pPausas(plan, cy) {
+  const cs = cortesDe(cy), hoy = Math.floor((lunes(new Date()) - parse(cy.inicio)) / (7 * 864e5)), lunesHoy = iso(lunes(new Date()));
+  return `
+  <section class="hero hero--corto" aria-labelledby="pa-h">
+    <div class="hero-fx" id="hero-fx" data-efecto="silk-folds" data-seed="58"></div>
+    <div class="wrap hero-in"><div class="hero-txt">
+      <p class="eyebrow">Pausas y vacaciones</p>
+      <h1 id="pa-h">Semanas sin entrenar</h1>
+      <p class="lead">El plan se corre esas semanas y retomás donde lo dejaste. Al volver te digo si conviene seguir o empezar de nuevo.</p>
+    </div></div>
+  </section>
+  <section class="wrap bloque dos">
+    <form class="panel-form" id="pausa-form" novalidate>
+      <h2>Agregar una pausa</h2>
+      <div class="motivos" role="radiogroup" aria-label="Motivo">${Object.entries(MOTIVOS).map(([k, n], i) => `<label class="mot"><input type="radio" name="motivo" value="${k}" ${i === 0 ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+      <label class="campo">Desde la semana del<input type="date" id="pz-desde" value="${lunesHoy > cy.inicio ? lunesHoy : cy.inicio}" min="${cy.inicio}"></label>
+      <div class="campo">Cuántas semanas<div class="pasos-sem"><button type="button" data-act="semMenos" aria-label="Una semana menos">−</button><output id="pz-sem" class="num">1</output><button type="button" data-act="semMas" aria-label="Una semana más">+</button></div></div>
+      <div class="pz-prev" id="pz-prev" role="status"></div>
+      <p class="err" hidden></p>
+      <button class="btn primary" type="submit">Guardar la pausa ${flecha}</button>
+    </form>
+    <div class="lista-pausas">
+      <h2>Cargadas</h2>
+      ${cs.length ? cs.map(c => { const pasada = hoy >= c.d + c.semanas, ahora = hoy >= c.d && !pasada; return `<div class="pz"><span class="pz-dot ${c.motivo}"></span><div><b>${MOTIVOS[c.motivo] || 'Pausa'}</b> <span class="muted">· ${c.semanas} semana${c.semanas > 1 ? 's' : ''}${ahora ? ' · ahora' : pasada ? ' · ya pasó' : ''}</span><p class="muted num">${fd(parse(c.desde))} – ${fd(finCorte(c))}</p></div>${pasada ? '' : `<button class="btn sm" data-act="quitarPausa" data-id="${c.id}">Quitar</button>`}</div>`; }).join('') : '<p class="muted">Ninguna por ahora.</p>'}
+    </div>
+  </section>`;
+}
+function leerPausa() { const d = $('#pz-desde').value; return { motivo: (document.querySelector('[name=motivo]:checked') || {}).value || 'vacaciones', desde: d ? iso(lunes(parse(d))) : '', semanas: +$('#pz-sem').value }; }
+function chequear(cy, nz) {
+  if (!nz.desde) return 'Elegí desde qué semana.';
+  if (parse(nz.desde) < parse(cy.inicio)) return 'Esa semana es anterior al inicio del ciclo.';
+  const d = Math.floor((lunes(parse(nz.desde)) - parse(cy.inicio)) / (7 * 864e5));
+  if (cortesDe(cy).some(c => d < c.d + c.semanas && c.d < d + nz.semanas)) return 'Se superpone con otra pausa que ya cargaste.';
+  return '';
+}
+function vistaPausa() {
+  const box = $('#pz-prev'); if (!box) return;
+  const cy = activo(), nz = leerPausa(), err = chequear(cy, nz);
+  if (err) { box.textContent = err; return; }
+  const prueba = { ...cy, cortes: [...(cy.cortes || []), { ...nz, id: '_' }] }, pl = planDe(prueba), idx = semanaDelPlan(prueba, parse(nz.desde)).raw;
+  const rec = recomendarVuelta(pl, nz.semanas, idx, nz.motivo), vuelta = addD(parse(nz.desde), nz.semanas * 7);
+  box.innerHTML = `<b>Volvés el lunes ${fd(vuelta)}${idx < pl.weeks.length ? ` con la semana ${idx + 1}` : ''}.</b> ${esc(rec.txt)}`;
+}
+
+/* ---------------- Avisos con Kilo ---------------- */
+let avisoT = 0;
+function aviso(txt) {
+  const a = $('#aviso'); a.innerHTML = `<span class="kilo-mini">${kilo('', 'happy')}</span><span>${esc(txt)}</span>`; a.classList.add('on');
+  clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('on'), 4200);
+}
+
+/* ---------------- Eventos ---------------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'cargar') return hoja(el.dataset.s);
+  if (a === 'cerrarHoja') return cerrarHoja();
+  if (a === 'masSerie') { const ser = el.previousElementSibling, last = ser.lastElementChild, n = last.cloneNode(true); n.querySelector('.si').textContent = ser.children.length + 1; n.querySelectorAll('input').forEach(i => { i.value = ''; }); ser.append(n); return; }
+  if (a === 'sugerido') { $$('#hoja-form .ej:not(.skip) .serie input').forEach(i => { if (!i.value && /^[\d.]+$/.test(i.placeholder) && i.dataset.f !== 'marca') i.value = i.placeholder; }); return; }
+  if (a === 'usarRM') { const cy = activo(); el.dataset.rs.split(',').forEach(x => { const [k, v] = x.split(':'); state.perfil.rm[k] = +v; state.perfil.nose[k] = false; cy.snap.perfil.rm[k] = +v; }); if (guardar()) { render(false); aviso('¡Listo! Actualicé tus 1RM y recalculé las cargas.'); } return; }
+  if (a === 'semana') { semSel = +el.dataset.i; const cy = activo(); $('#main').innerHTML = pCiclo(planDe(cy), cy); $('#ola').classList.add('sube'); const f = $('#hero-fx'); liberar(); fondo(f, f.dataset.efecto, 31); return; }
+  if (a === 'semMas' || a === 'semMenos') { const o = $('#pz-sem'); o.value = o.textContent = Math.max(1, Math.min(8, +o.textContent + (a === 'semMas' ? 1 : -1))); vistaPausa(); return; }
+  if (a === 'quitarPausa') { const cy = activo(), c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return; cy.cortes = cy.cortes.filter(x => x !== c); if (c.ov != null && cy.overrides) delete cy.overrides[c.ov]; if (guardar()) { render(false); aviso('Quité la pausa: el plan volvió a sus fechas.'); } return; }
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-skip]')) e.target.closest('.ej').classList.toggle('skip', e.target.checked);
+  if (e.target.closest('#pausa-form')) vistaPausa();
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'hoja-form') return guardarHoja(e.target);
+  if (e.target.id === 'pausa-form') {
+    const cy = activo(), nz = leerPausa(), err = chequear(cy, nz), er = e.target.querySelector('.err');
+    if (err) { er.textContent = err; er.hidden = false; return; }
+    const c = { id: nid('z'), ...nz }; cy.cortes = [...(cy.cortes || []), c];
+    const pl = planDe(cy), idx = semanaDelPlan(cy, parse(c.desde)).raw, rec = recomendarVuelta(pl, c.semanas, idx, c.motivo);
+    if (c.semanas >= 2 && rec.opcion === 'seguir' && pl.weeks[idx] && pl.weeks[idx].tipo === 'carga') { cy.overrides = cy.overrides || {}; cy.overrides[idx] = 'descarga'; c.ov = idx; }
+    if (guardar()) { render(false); aviso(c.motivo === 'vacaciones' ? '¡Listo! Disfrutá: el plan te espera.' : 'Listo, pausa cargada.'); }
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hoja').innerHTML) cerrarHoja(); });
+
+/* ---------------- Arranque ---------------- */
+render();
+if ($('#pz-sem')) vistaPausa();
+addEventListener('hashchange', () => { if ($('#pz-sem')) vistaPausa(); });
+// El título grande del pie también es líquido
+new MutationObserver(() => { const g = document.querySelector('[data-liquido]:not([data-moment])'); if (g) liquido(g); }).observe($('#main'), { childList: true });
+liquido(document.querySelector('[data-liquido]'));

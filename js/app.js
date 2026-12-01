@@ -13,21 +13,7 @@ const LS = 'marea.datos';
 const LS_IDX = 'marea.perfiles', LS_ACT = 'marea.activo', LS_DEV = 'marea.dev';
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { /* sin acceso: no hay nada que borrar */ } };
-
-// Diseño de la app, elegido en este dispositivo: clásico (el de siempre), sobrio (el sistema de taste-skill)
-// o movida (sobrio más fondo WebGL vivo, números que ruedan y transiciones; js/movida.js, cargado solo si hace falta)
-const LS_DIS = 'marea.diseno', DISENOS = [['clasico', 'Clásico'], ['sobrio', 'Sobrio'], ['movida', 'Movida']];
-let diseno = DISENOS.some(([k]) => k === lsGet(LS_DIS)) ? lsGet(LS_DIS) : 'clasico', movida = null;
-function aplicarDiseno() {
-  document.documentElement.dataset.diseno = diseno;
-  if (diseno === 'movida') {
-    if (!movida) movida = import('./movida.js').then(m => { m.iniciar(); return m; }).catch(() => null);
-    else movida.then(m => m && m.iniciar());
-  } else if (movida) movida.then(m => m && m.apagar());
-}
-aplicarDiseno();
-const claveDe = id => id === 'principal' ? LS : `${LS}.${id}`;
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { /* sin acceso: no hay nada que borrar */ } };const claveDe = id => id === 'principal' ? LS : `${LS}.${id}`;
 let perfilId = lsGet(LS_ACT) || 'principal', dev = lsGet(LS_DEV) === '1';
 function indicePerfiles() {
   let l; try { l = JSON.parse(lsGet(LS_IDX) || '[]'); } catch (e) { l = []; }
@@ -295,9 +281,6 @@ function render() {
     + (state.ejemplo ? `<div class="banner"><span><b>Estás viendo un ejemplo</b> con entrenamientos ya cargados.</span><button class="btn small primary" data-act="onb">Crear mi plan</button></div>` : '') + html;
   // Una sola entrada animada, al abrir la app
   if (!ui.entro) { ui.entro = true; const m = $('#main'); m.classList.add('entra'); setTimeout(() => m.classList.remove('entra'), 900); }
-  // Movida: números que ruedan y título líquido al cambiar de pestaña
-  const nuevaPestana = ui.ultimaTab !== ui.tab; ui.ultimaTab = ui.tab;
-  if (diseno === 'movida' && movida) movida.then(m => m && m.trasRender($('#main'), nuevaPestana));
   setSave();
   const w = plan.weeks[c];
   conectarKilo(state.ejemplo ? ['Esto es un ejemplo. Cuando quieras, armamos el tuyo.'] : TIPS[w.tipo]);
@@ -610,10 +593,10 @@ function renderPlan(plan, cy, raw, c) {
     <section class="card"><div class="eyebrow" style="margin-bottom:10px">Por qué este plan</div>${porque(plan)}</section>
   </div>
   ${state.ciclos.length > 1 ? `<section class="card"><div class="eyebrow" style="margin-bottom:10px">Ciclos anteriores</div>${historial()}</section>` : ''}
-  <section class="card" aria-labelledby="dis-t"><div class="eyebrow">Diseño</div>
-    <h2 id="dis-t" style="margin:4px 0 6px">Cómo se ve Marea</h2>
-    <p class="note" style="margin-bottom:12px">Probá los tres: tus datos no cambian. Movida usa más batería.</p>
-    <div class="seg dis-seg" role="group" aria-label="Diseño">${DISENOS.map(([k, n]) => `<button class="${diseno === k ? 'on' : ''}" data-act="diseno" data-v="${k}" aria-pressed="${diseno === k}">${n}</button>`).join('')}</div></section>
+  ${state.ejemplo ? '' : `<section class="card" aria-labelledby="nueva-t"><div class="eyebrow">Marea nueva</div>
+    <h2 id="nueva-t" style="margin:4px 0 6px">Probá la app rediseñada</h2>
+    <p class="note" style="margin-bottom:12px">Con la barra en 3D cargada con tus discos, el ciclo animado y tu progreso. Usa los mismos datos que esta.</p>
+    <a class="btn primary" href="/nueva/">Abrir Marea nueva</a></section>`}
   ${state.ejemplo ? '' : `<section class="card"><div class="eyebrow">Tus datos</div><p class="note" style="margin:6px 0 12px">Todo se guarda en este dispositivo. Descargá un respaldo de vez en cuando, y siempre antes de cambiar de teléfono.</p>
     <div class="row"><button class="btn" data-act="exportar">Descargar respaldo</button><label class="btn" for="importar">Restaurar un respaldo</label><input type="file" id="importar" accept="application/json,.json" hidden></div>
     <div class="row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><span class="note" style="flex:1;min-width:200px">Modo desarrollador: varios perfiles, rutinas para comparar, notas y los números internos del algoritmo.</span><button class="btn small" data-act="devToggle">${dev ? 'Desactivar' : 'Activar'}</button></div></section>
@@ -1199,7 +1182,6 @@ document.addEventListener('click', e => {
   if (a === 'exportar') return exportar();
   if (a === 'actualizarApp') { location.reload(); return; }
   // Modo desarrollador
-  if (a === 'diseno') { diseno = el.dataset.v; lsSet(LS_DIS, diseno); aplicarDiseno(); ui.ultimaTab = null; render(); decir(`Diseño ${DISENOS.find(d => d[0] === diseno)[1].toLowerCase()}.`); return; }
   if (a === 'devToggle') { dev = !dev; lsSet(LS_DEV, dev ? '1' : '0'); ui.tab = dev ? 'dev' : 'plan'; render(); scrollTo(0, 0); return; }
   if (a === 'perfilUsar') return usarPerfil(el.dataset.id);
   if (a === 'perfilNuevo') { const idx = indicePerfiles(), id = nid('p'); idx.push({ id, nombre: 'Perfil ' + idx.length }); guardarIndice(idx); return usarPerfil(id); }
