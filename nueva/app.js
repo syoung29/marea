@@ -22,7 +22,7 @@ if (state) {
   state.ciclos.forEach(cy => { cy.logs = cy.logs || {}; cy.saltos = cy.saltos || []; cy.inicioRM = cy.inicioRM || { ...cy.snap.perfil.rm, ...cy.snap.perfil.salto }; });
   registrarPropios(state.propios);
 }
-const guardar = () => { try { localStorage.setItem(clave, JSON.stringify(state)); return true; } catch (e) { aviso('No se pudo guardar: el teléfono no tiene lugar.'); return false; } };
+const guardar = () => { try { localStorage.setItem(clave, JSON.stringify(state)); return true; } catch (e) { aviso('No se pudo guardar: el teléfono no tiene lugar. Liberá espacio y probá de nuevo.', 'error'); return false; } };
 const activo = () => state.ciclos[state.ciclos.length - 1];
 const planDe = cy => generar(cy, state.ciclos);
 const TIPO = { carga: 'Carga', descarga: 'Descarga', test: 'Test' };
@@ -69,21 +69,33 @@ function nav() {
   $('#barra-tabs').innerHTML = PANTALLAS.map(([k, n]) => `<a href="#${k}" class="bt ${r === k ? 'on' : ''}" ${r === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg><span>${n}</span></a>`).join('');
 }
 
+// Movimiento con criterio (auditoría con design-motion-principles y LottieFiles):
+// la entrada grande del encabezado, una sola vez al abrir la app; al cambiar de pestaña, un fundido corto (180 ms);
+// los números ruedan, las barras suben y las líneas se dibujan solo la primera vez que ves cada pantalla.
+// Lo que se repite mucho (navegar semanas, guardar, cambiar de pestaña) no se anima de más.
+let arrancada = false;
+const vistas = new Set();
 function render(animar = true) {
   liberar();
   nav();
   const main = $('#main');
   if (!state) { main.innerHTML = sinDatos(); fondo($('#hero-fx'), 'line-engraving', 4821); return; }
-  const cy = activo(), plan = planDe(cy), r = ruta();
+  const cy = activo(), plan = planDe(cy), r = ruta(), primera = !vistas.has(r);
+  vistas.add(r);
   main.innerHTML = ({ hoy: pHoy, ciclo: pCiclo, progreso: pProgreso, pausas: pPausas })[r](plan, cy);
-  if (animar && !REDUCE.matches) { main.classList.remove('entra'); void main.offsetWidth; main.classList.add('entra'); }
+  if (!REDUCE.matches) {
+    const clase = !arrancada ? 'entra' : animar ? 'cambio' : '';
+    main.classList.remove('entra', 'cambio');
+    if (clase) { void main.offsetWidth; main.classList.add(clase); }
+  }
+  arrancada = true;
   // Lo que se mueve en cada pantalla
   const f = $('#hero-fx'); if (f) fondo(f, f.dataset.efecto, +f.dataset.seed || 7);
   const b = $('#barra3d'); if (b) { const c = montarBarra(b, +b.dataset.kg); if (c) vivos.push(c); }
-  ruedan(main);
+  if (primera) ruedan(main);
   liquido($('.hero h1'));
-  if (r === 'ciclo') ola();
-  if (r === 'progreso') trazos();
+  if (r === 'ciclo') ola(primera);
+  if (r === 'progreso' && primera) trazos();
 }
 addEventListener('hashchange', () => { render(); scrollTo({ top: 0, behavior: REDUCE.matches ? 'auto' : 'smooth' }); });
 
@@ -202,11 +214,14 @@ function tarjetaSesion(plan, cy, wi, s, i, lg) {
   const rend = lg ? rendimientoSemana(plan, cy, wi).filter(r => r.sid === s.id && r.ratio != null) : [];
   const m = rend.length ? rend.reduce((a, x) => a + x.ratio, 0) / rend.length : null;
   const tag = m == null ? '' : m >= 1.005 ? `<span class="chip t-up">+${Math.round((m - 1) * 100) || 1}% vs plan</span>` : m >= .95 ? '<span class="chip t-mid">en el plan</span>' : `<span class="chip t-down">−${Math.round((1 - m) * 100)}% vs plan</span>`;
-  return `<button class="ses ${lg ? 'hecha' : ''}" data-act="cargar" data-s="${s.id}" data-w="${wi}">
-    <span class="ses-top"><span class="ses-n num">${lg ? '✓' : i + 1}</span>${tag}</span>
+  const bor = tieneBorrador(s.id, wi), recien = lg && recienGuardada === s.id;
+  if (recien) recienGuardada = null;
+  const tilde = `<svg class="tilde ${recien ? 'dibuja' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7" pathLength="1"/></svg>`;
+  return `<button class="ses ${lg ? 'hecha' : ''} ${bor ? 'a-medias' : ''} ${recien ? 'recien' : ''}" data-act="cargar" data-s="${s.id}" data-w="${wi}">
+    <span class="ses-top"><span class="ses-n num">${lg ? tilde : i + 1}</span>${tag}${bor ? '<span class="chip t-mid">a medias</span>' : ''}</span>
     <b>${esc(s.nombre)}</b>
     <span class="muted">${s.items.map(it => esc(corto(it.e))).join(' · ')}</span>
-    <span class="ses-pie">${lg ? 'Cargado el ' + fd(parse(lg.fecha)) + ' · editar' : 'Cargar'} ${flecha}</span>
+    <span class="ses-pie">${bor ? 'Seguir cargando' : lg ? 'Cargado el ' + fd(parse(lg.fecha)) + ' · editar' : 'Cargar'} ${flecha}</span>
   </button>`;
 }
 function frase() {
@@ -216,20 +231,23 @@ function frase() {
 /* ---------------- Cargar un entrenamiento: hoja completa ---------------- */
 function hoja(sid, semW) {
   const cy = activo(), plan = planDe(cy), c = semW != null && !isNaN(semW) ? semW : semana(cy, plan).c, w = plan.weeks[c], s = state.rutina.find(x => x.id === sid); if (!s) return;
-  const lg = ((cy.logs || {})[c] || {})[sid], nP = s.items.filter(it => esPlio(it.e)).length, P = plan.p.peso || 0;
+  const lg = ((cy.logs || {})[c] || {})[sid], nP = s.items.filter(it => esPlio(it.e)).length, P = plan.p.peso || 0, bor = leerBorrador(sid, c);
   const bloques = s.items.map(it => {
     const d = ejDe(it.e), o = objetivoEj(plan, w, it.e, nP, it.esq), g = lg && lg.ej[it.id] && lg.ej[it.id].e === it.e ? lg.ej[it.id] : null;
-    const prev = ultimaEntrada(cy, it.e, c), n = Math.max(g ? g.s.length : 0, o.sets || 3);
+    const b = bor && bor.ej[it.id], prev = ultimaEntrada(cy, it.e, c), n = Math.max(b ? b.s.length : 0, g ? g.s.length : 0, o.sets || 3);
     const prevKg = prev && (d.t === 'carga' || d.t === 'lastre') ? (mejorSerie(prev, P) || {}).kg : null;
+    const skip = b ? b.skip : !!(lg && lg.ej[it.id] && lg.ej[it.id].skip);
     const fila = k => {
-      const x = g ? g.s[k] : null, inp = (f, v, ph, lbl, step) => `<input type="number" inputmode="decimal" step="${step}" min="0" data-f="${f}" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${lbl}, serie ${k + 1}">`;
+      // Lo que escribiste y no guardaste (borrador) manda sobre lo guardado
+      const x = b ? b.s[k] : g ? g.s[k] : null;
+      const inp = (f, v, ph, lbl, step) => `<input type="number" inputmode="${f === 'reps' || f === 'seg' ? 'numeric' : 'decimal'}" enterkeyhint="next" step="${step}" min="0" data-f="${f}" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${lbl}, serie ${k + 1}">`;
       if (d.t === 'salto' || d.t === 'lanzamiento') return `<div class="serie"><span class="si num">${k + 1}</span>${inp('reps', x && x.reps, o.reps, 'Repeticiones', 1)}<span>reps</span>${d.marca ? inp('marca', x && x.marca, '', 'Marca', .5) + `<span>${d.marca}</span>` : ''}</div>`;
       if (d.t === 'tiempo') return `<div class="serie"><span class="si num">${k + 1}</span>${inp('seg', x && x.seg, o.seg || 30, 'Segundos', 5)}<span>seg</span></div>`;
       const ph = o.conRM ? o.kg : prevKg != null ? prevKg : d.t === 'lastre' ? 0 : '';
       return `<div class="serie"><span class="si num">${k + 1}</span>${inp('kg', x && x.kg, ph, 'Kilos', .5)}<span>${d.t === 'lastre' ? 'kg lastre' : 'kg'} ×</span>${inp('reps', x && x.reps, o.reps, 'Repeticiones', 1)}<span>reps</span></div>`;
     };
-    return `<div class="ej ${lg && lg.ej[it.id] && lg.ej[it.id].skip ? 'skip' : ''}" data-i="${it.id}" data-e="${it.e}">
-      <div class="ej-cab"><b>${esc(d.n)}</b><label class="skipl"><input type="checkbox" data-skip ${lg && lg.ej[it.id] && lg.ej[it.id].skip ? 'checked' : ''}> No lo hice</label></div>
+    return `<div class="ej ${skip ? 'skip' : ''}" data-i="${it.id}" data-e="${it.e}">
+      <div class="ej-cab"><b>${esc(d.n)}</b><label class="skipl"><input type="checkbox" data-skip ${skip ? 'checked' : ''}> No lo hice</label></div>
       <p class="muted">${o.texto}${prev ? ` · la última vez: ${esc(prev.s.map(x => x.kg != null && x.reps ? `${x.kg}×${x.reps}` : x.reps || x.seg || '').filter(Boolean).slice(0, 3).join(' '))}` : ''}</p>
       <div class="series">${Array.from({ length: n }, (_, k) => fila(k)).join('')}</div>
       <button type="button" class="mas" data-act="masSerie">+ Serie</button>
@@ -238,6 +256,7 @@ function hoja(sid, semW) {
   $('#hoja').innerHTML = `<div class="hoja-fondo" data-act="cerrarHoja"></div>
     <form class="hoja" id="hoja-form" data-s="${sid}" data-w="${c}" role="dialog" aria-modal="true" aria-labelledby="hoja-h" tabindex="-1" novalidate>
       <div class="hoja-cab"><div><p class="eyebrow">Semana ${c + 1} · ${TIPO[w.tipo]}</p><h2 id="hoja-h">${esc(s.nombre)}</h2></div><button type="button" class="x" data-act="cerrarHoja" aria-label="Cerrar">×</button></div>
+      ${bor ? '<p class="borrador-nota">Seguís donde lo dejaste: recuperé lo que habías escrito sin guardar.</p>' : ''}
       ${w.plyo && nP ? `<p class="muted">Saltos y lanzamientos primero, frescos: <b>${w.plyo.c} contactos</b> en total.</p>` : ''}
       ${bloques}
       <p class="err" hidden></p>
@@ -246,7 +265,37 @@ function hoja(sid, semW) {
   document.documentElement.classList.add('con-hoja');
   $('#hoja-form').focus();
 }
-const cerrarHoja = () => { $('#hoja').innerHTML = ''; document.documentElement.classList.remove('con-hoja'); };
+// La hoja se va más rápido y más sutil de lo que entra (salida ≈ 65% de la entrada)
+let cerrando = 0;
+function cerrarHoja(inmediato) {
+  const h = $('#hoja'); if (!h.innerHTML) return;
+  const f = $('#hoja-form');
+  if (f && !inmediato && tieneBorrador(f.dataset.s, +f.dataset.w)) aviso('Guardé lo que escribiste. Lo encontrás cuando vuelvas a abrirlo.');
+  document.documentElement.classList.remove('con-hoja');
+  if (inmediato || REDUCE.matches) { h.innerHTML = ''; return; }
+  h.classList.add('saliendo'); clearTimeout(cerrando);
+  cerrando = setTimeout(() => { h.innerHTML = ''; h.classList.remove('saliendo'); }, 220);
+}
+
+/* Borrador: lo que vas cargando en el gimnasio se guarda solo, serie por serie, en este teléfono.
+   Si se bloquea la pantalla o se cierra la app, al volver está todo. Se borra al guardar el entrenamiento. */
+const LS_BOR = 'marea.borrador';
+const leerBorradores = () => { try { return JSON.parse(lsGet(LS_BOR) || '{}'); } catch (e) { return {}; } };
+const claveBor = (sid, w) => `${perfilId}:${activo().id}:${w}:${sid}`;
+function leerBorrador(sid, w) { const b = leerBorradores()[claveBor(sid, w)]; return b && Date.now() - b.t < 3 * 864e5 ? b : null; }
+const tieneBorrador = (sid, w) => !!leerBorrador(sid, w);
+function guardarBorrador(f) {
+  const ej = {}; let algo = false;
+  f.querySelectorAll('.ej').forEach(div => {
+    const skip = div.querySelector('[data-skip]').checked;
+    const s = [...div.querySelectorAll('.serie')].map(r => { const x = {}; r.querySelectorAll('input').forEach(i => { if (i.value !== '') { x[i.dataset.f] = i.value; algo = true; } }); return x; });
+    ej[div.dataset.i] = { skip, s }; if (skip) algo = true;
+  });
+  const all = leerBorradores(), k = claveBor(f.dataset.s, +f.dataset.w);
+  if (algo) all[k] = { t: Date.now(), ej }; else delete all[k];
+  try { localStorage.setItem(LS_BOR, JSON.stringify(all)); } catch (e) { /* sin lugar: no pasa nada */ }
+}
+function borrarBorrador(sid, w) { const all = leerBorradores(); delete all[claveBor(sid, w)]; try { localStorage.setItem(LS_BOR, JSON.stringify(all)); } catch (e) { /* nada */ } }
 function guardarHoja(f) {
   const cy = activo(), wi = +f.dataset.w, sid = f.dataset.s, s = state.rutina.find(x => x.id === sid), ej = {}; let n = 0, salt = 0;
   f.querySelectorAll('.ej').forEach(div => {
@@ -263,13 +312,29 @@ function guardarHoja(f) {
     const en = { e, s: sets }; if (it.esq) en.esq = it.esq;
     ej[it.id] = en; n += sets.length;
   });
-  if (!n && !salt) { const er = f.querySelector('.err'); er.textContent = 'Cargá al menos una serie con kilos y repeticiones, o marcá lo que no hiciste.'; er.hidden = false; return; }
+  if (!n && !salt) { mostrarError(f, 'Cargá al menos una serie con kilos y repeticiones, o marcá lo que no hiciste.', f.querySelector('.serie input')); return; }
+  const antes = Object.fromEntries(records(planDe(cy), cy).map(r => [r.k, r.v]));
   cy.logs[wi] = cy.logs[wi] || {}; cy.logs[wi][sid] = { fecha: iso(new Date()), ej };
   if (!guardar()) return;
+  borrarBorrador(sid, wi);
   const plan = planDe(cy), r = rendimientoSemana(plan, cy, wi).filter(x => x.sid === sid && x.ratio != null);
   let msg = '¡Entrenamiento guardado!';
   if (r.length) { const m = r.reduce((a, x) => a + x.ratio, 0) / r.length, pc = Math.round((m - 1) * 100); msg = pc >= 1 ? `¡Guardado! ${pc}% arriba de lo planeado.` : pc <= -5 ? `Guardado. ${-pc}% abajo de lo planeado.` : '¡Guardado! Justo en lo planeado.'; }
-  cerrarHoja(); render(false); aviso(msg);
+  // Un récord es un momento raro: ahí sí, festejo (el guardado común es rápido y sobrio)
+  const nuevos = records(plan, cy).filter(x => !(antes[x.k] >= x.v));
+  recienGuardada = sid;
+  cerrarHoja(true); render(false);
+  if (nuevos.length) { vibrar([12, 60, 18]); aviso(`¡Récord! ${nuevos.map(x => `${corto(x.k)}: 1RM estimado ${fmt(x.v, 'kg')}`).join(' · ')}`, 'festejo'); }
+  else { vibrar(12); aviso(msg, 'ok'); }
+}
+let recienGuardada = null;
+const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* sin vibración */ } };
+// Error en un formulario: el mensaje queda a la vista hasta que lo corregís, con un solo sacudón y el foco donde falta
+function mostrarError(f, txt, foco) {
+  const er = f.querySelector('.err'); er.textContent = txt; er.hidden = false;
+  er.classList.remove('sacude'); void er.offsetWidth; if (!REDUCE.matches) er.classList.add('sacude');
+  er.scrollIntoView({ block: 'nearest', behavior: REDUCE.matches ? 'auto' : 'smooth' });
+  if (foco) foco.focus({ preventScroll: true });
 }
 
 /* ---------------- Otras hojas: mis marcas y cerrar el ciclo ---------------- */
@@ -350,9 +415,10 @@ function pCiclo(plan, cy) {
       <div class="ola-fases" style="grid-template-columns:${fases.map(x => x.n + 'fr').join(' ')}">${fases.map(x => `<span>${esc(x.f.n)}</span>`).join('')}</div>
       <div class="ola-barras" style="grid-template-columns:repeat(${N},1fr)">${plan.weeks.map((w, i) => {
         const v = w.tipo === 'test' ? .3 : Math.max(.22, (w.vol || w.sets * w.reps || 1) / max);
-        return `<button class="ob ${w.tipo} ${raw >= 0 && i < c ? 'pasada' : ''} ${i === c && raw >= 0 && raw < N ? 'hoy' : ''} ${i === semSel ? 'sel' : ''}" style="--h:${Math.round(v * 100)}%;--dl:${i * 40}ms" data-act="semana" data-i="${i}" aria-label="Semana ${i + 1}: ${TIPO[w.tipo]}"><i></i></button>`;
+        return `<button class="ob ${w.tipo} ${raw >= 0 && i < c ? 'pasada' : ''} ${i === c && raw >= 0 && raw < N ? 'hoy' : ''} ${i === semSel ? 'sel' : ''}" style="--h:${Math.round(v * 100)}%;--dl:${Math.round(i * Math.min(40, 450 / N))}ms" data-act="semana" data-i="${i}" aria-label="Semana ${i + 1}: ${TIPO[w.tipo]}"><i></i></button>`;
       }).join('')}</div>
       <div class="ola-ejes"><span>Semana 1</span><span>Semana ${N}</span></div>
+      <div class="leyenda"><span><b class="carga"></b>Carga</span><span><b class="descarga"></b>Descarga</span><span><b class="test"></b>${plan.comp ? 'Competencia' : 'Test'}</span><span><b class="hoy"></b>Esta semana</span></div>
     </div>
     <div class="sem-det">
       <div><p class="eyebrow">Semana ${semSel + 1} · ${fd(lunesDeSemana(cy, semSel))}</p><h3>${TIPO[sw.tipo]} · ${esc(plan.fases[sw.fase].n)}</h3></div>
@@ -366,7 +432,11 @@ function pCiclo(plan, cy) {
   </section>`;
 }
 // Las barras suben una vez al abrir la pantalla
-function ola() { const o = $('#ola'); if (!o || REDUCE.matches) return; o.classList.add('lista'); requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add('sube'))); }
+function ola(primera) {
+  const o = $('#ola'); if (!o) return;
+  if (!primera || REDUCE.matches) { o.classList.add('sube', 'quieta'); return; }
+  o.classList.add('lista'); requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add('sube')));
+}
 
 /* ---------------- PROGRESO ---------------- */
 function pProgreso(plan, cy) {
@@ -382,7 +452,7 @@ function pProgreso(plan, cy) {
       <p class="muted">${pts.length ? (isJ ? 'Mejor marca' : '1RM estimado') + ' del ciclo' : 'Tu marca al empezar'}${start && pts.length ? ` · arrancaste en ${fmt(red(start), u)}` : ''}</p>
       ${spark(pts)}
       <div class="lift-meta"><span>Proyección al cierre</span><b class="num">${fmt(proj, u)}</b></div>
-      <div class="pista"><i style="--w:${Math.round(fill * 100)}%"></i></div>
+      <div class="pista"><i style="--w:${fill.toFixed(3)}"></i></div>
       ${isJ ? `<form class="medir" data-k="${k}" novalidate><label class="sr" for="med-${k}">Nueva medición de ${esc(corto(k))}</label><input id="med-${k}" type="number" inputmode="decimal" min="0" step="0.5" placeholder="cm"><button class="btn sm" type="submit">Anotar medición</button></form>` : ''}
     </article>`;
   }).join('');
@@ -454,11 +524,23 @@ function vistaPausa() {
 }
 
 /* ---------------- Avisos con Kilo ---------------- */
-let avisoT = 0;
-function aviso(txt) {
-  const a = $('#aviso'); a.innerHTML = `<span class="kilo-mini">${kilo('', 'happy')}</span><span>${esc(txt)}</span>`; a.classList.add('on');
-  clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('on'), 4200);
+// tipo: 'ok' (un tilde que se dibuja), 'festejo' (Kilo salta: récords), 'error' (queda hasta que lo cerrás),
+// accion: { txt, fn } agrega un botón (Deshacer). Los comunes se van solos a los 4 s; con botón, a los 7 s.
+let avisoT = 0, avisoFn = null;
+function aviso(txt, tipo = '', accion = null) {
+  const a = $('#aviso');
+  const tilde = '<svg class="tilde" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7" pathLength="1"/></svg>';
+  a.className = 'aviso ' + tipo;
+  a.innerHTML = `${tipo === 'ok' ? tilde : `<span class="kilo-mini">${kilo('', tipo === 'error' ? 'focus' : 'happy')}</span>`}<span class="aviso-t">${esc(txt)}</span>`
+    + (accion ? `<button type="button" class="aviso-b" data-act="avisoAccion">${esc(accion.txt)}</button>` : '')
+    + (tipo === 'error' ? '<button type="button" class="aviso-x" data-act="avisoCerrar" aria-label="Cerrar el aviso">×</button>' : '');
+  avisoFn = accion ? accion.fn : null;
+  a.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
+  void a.offsetWidth; a.classList.add('on');
+  clearTimeout(avisoT);
+  if (tipo !== 'error') avisoT = setTimeout(() => a.classList.remove('on'), accion ? 7000 : 4000);
 }
+const cerrarAviso = () => { clearTimeout(avisoT); $('#aviso').classList.remove('on'); avisoFn = null; };
 
 /* ---------------- Eventos ---------------- */
 document.addEventListener('click', e => {
@@ -496,15 +578,41 @@ document.addEventListener('click', e => {
   }
   if (a === 'vueltaNuevo') return hojaCerrar({ id: el.dataset.id, bajar: !!($('#v-bajar') && $('#v-bajar').checked) });
   if (a === 'cerrarHoja') return cerrarHoja();
-  if (a === 'masSerie') { const ser = el.previousElementSibling, last = ser.lastElementChild, n = last.cloneNode(true); n.querySelector('.si').textContent = ser.children.length + 1; n.querySelectorAll('input').forEach(i => { i.value = ''; }); ser.append(n); return; }
-  if (a === 'sugerido') { $$('#hoja-form .ej:not(.skip) .serie input').forEach(i => { if (!i.value && /^[\d.]+$/.test(i.placeholder) && i.dataset.f !== 'marca') i.value = i.placeholder; }); return; }
+  if (a === 'masSerie') { const ser = el.previousElementSibling, last = ser.lastElementChild, n = last.cloneNode(true); n.querySelector('.si').textContent = ser.children.length + 1; n.querySelectorAll('input').forEach(i => { i.value = ''; i.setAttribute('aria-label', i.getAttribute('aria-label').replace(/\d+$/, ser.children.length + 1)); }); ser.append(n); n.querySelector('input').focus(); return; }
+  if (a === 'sugerido') { $$('#hoja-form .ej:not(.skip) .serie input').forEach(i => { if (!i.value && /^[\d.]+$/.test(i.placeholder) && i.dataset.f !== 'marca') i.value = i.placeholder; }); guardarBorrador($('#hoja-form')); return; }
   if (a === 'usarRM') { const cy = activo(); el.dataset.rs.split(',').forEach(x => { const [k, v] = x.split(':'); state.perfil.rm[k] = +v; state.perfil.nose[k] = false; cy.snap.perfil.rm[k] = +v; }); if (guardar()) { render(false); aviso('¡Listo! Actualicé tus 1RM y recalculé las cargas.'); } return; }
-  if (a === 'semana') { semSel = +el.dataset.i; const cy = activo(); $('#main').innerHTML = pCiclo(planDe(cy), cy); $('#ola').classList.add('sube'); const f = $('#hero-fx'); liberar(); fondo(f, f.dataset.efecto, 31); return; }
+  if (a === 'semana') { semSel = +el.dataset.i; const cy = activo(), y = scrollY; $('#main').innerHTML = pCiclo(planDe(cy), cy); $('#ola').classList.add('sube', 'quieta'); scrollTo(0, y); const f = $('#hero-fx'); liberar(); fondo(f, f.dataset.efecto, 31); return; }
   if (a === 'semMas' || a === 'semMenos') { const o = $('#pz-sem'); o.value = o.textContent = Math.max(1, Math.min(8, +o.textContent + (a === 'semMas' ? 1 : -1))); vistaPausa(); return; }
-  if (a === 'quitarPausa') { const cy = activo(), c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return; cy.cortes = cy.cortes.filter(x => x !== c); if (c.ov != null && cy.overrides) delete cy.overrides[c.ov]; if (guardar()) { render(false); aviso('Quité la pausa: el plan volvió a sus fechas.'); } return; }
+  // Quitar una pausa se puede deshacer (mejor que un «¿estás seguro?» que se acepta de memoria)
+  if (a === 'quitarPausa') {
+    const cy = activo(), c = (cy.cortes || []).find(x => x.id === el.dataset.id); if (!c) return;
+    const ov = c.ov != null && cy.overrides ? cy.overrides[c.ov] : undefined;
+    cy.cortes = cy.cortes.filter(x => x !== c); if (c.ov != null && cy.overrides) delete cy.overrides[c.ov];
+    if (guardar()) {
+      render(false);
+      aviso('Quité la pausa: el plan volvió a sus fechas.', '', { txt: 'Deshacer', fn: () => { cy.cortes = [...(cy.cortes || []), c]; if (ov) { cy.overrides = cy.overrides || {}; cy.overrides[c.ov] = ov; } if (guardar()) { render(false); aviso('Listo, la pausa volvió.'); } } });
+    }
+    return;
+  }
+  if (a === 'avisoAccion') { const fn = avisoFn; cerrarAviso(); if (fn) fn(); return; }
+  if (a === 'avisoCerrar') return cerrarAviso();
+});
+// Mientras cargás series: se guarda un borrador; Enter pasa al siguiente casillero (sin tener que tocar cada uno)
+let borT = 0;
+document.addEventListener('input', e => {
+  const f = e.target.closest('#hoja-form'); if (!f) return;
+  const er = f.querySelector('.err'); if (er && !er.hidden && e.target.value) er.hidden = true;
+  clearTimeout(borT); borT = setTimeout(() => guardarBorrador(f), 250);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('#hoja-form input[type=number]')) return;
+  e.preventDefault();
+  const ins = [...$$('#hoja-form .ej:not(.skip) .serie input')], i = ins.indexOf(e.target);
+  if (i >= 0 && i < ins.length - 1) { ins[i + 1].focus(); ins[i + 1].select && ins[i + 1].select(); }
+  else e.target.blur();
 });
 document.addEventListener('change', e => {
-  if (e.target.matches('[data-skip]')) e.target.closest('.ej').classList.toggle('skip', e.target.checked);
+  if (e.target.matches('[data-skip]')) { e.target.closest('.ej').classList.toggle('skip', e.target.checked); guardarBorrador(e.target.closest('#hoja-form')); }
   if (e.target.closest('#pausa-form')) vistaPausa();
 });
 document.addEventListener('submit', e => {
@@ -522,7 +630,7 @@ document.addEventListener('submit', e => {
   }
   if (e.target.id === 'pausa-form') {
     const cy = activo(), nz = leerPausa(), err = chequear(cy, nz), er = e.target.querySelector('.err');
-    if (err) { er.textContent = err; er.hidden = false; return; }
+    if (err) { mostrarError(e.target, err, $('#pz-desde')); return; }
     const c = { id: nid('z'), ...nz }; cy.cortes = [...(cy.cortes || []), c];
     const pl = planDe(cy), idx = semanaDelPlan(cy, parse(c.desde)).raw, rec = recomendarVuelta(pl, c.semanas, idx, c.motivo);
     if (c.semanas >= 2 && rec.opcion === 'seguir' && pl.weeks[idx] && pl.weeks[idx].tipo === 'carga') { cy.overrides = cy.overrides || {}; cy.overrides[idx] = 'descarga'; c.ov = idx; }
