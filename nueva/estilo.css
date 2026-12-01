@@ -135,7 +135,7 @@ html.con-hoja,html.con-hoja body{overflow:hidden}
 @keyframes fade{from{opacity:0}}
 .hoja-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:-22px;background:var(--surface);padding:22px 0 10px;margin-top:-22px;z-index:1}
 .hoja-cab h2{font-size:28px}
-.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:transparent;font-size:22px;line-height:1}
+.x{width:46px;height:46px;border-radius:50%;border:1px solid var(--line2);background:transparent;font-size:22px;line-height:1}
 .ej{display:grid;gap:10px;padding:16px;border-radius:18px;background:var(--bg);border:1px solid var(--line)}
 .ej.skip .series,.ej.skip .mas{opacity:.3;pointer-events:none}
 .ej-cab{display:flex;justify-content:space-between;gap:10px;align-items:center}
@@ -239,3 +239,40 @@ html.con-hoja,html.con-hoja body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Avisos de la semana */
+.avisos{display:grid;gap:12px;padding-top:24px}
+.avisos .aviso-rm{margin-top:0}
+.aviso-rm.baja{border-color:rgba(77,194,180,.35);background:rgba(77,194,180,.08)}
+.aviso-rm.vuelta{border-color:rgba(147,169,255,.35);background:rgba(147,169,255,.08)}
+.fila{display:flex;gap:8px;flex-wrap:wrap}
+.chk{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;color:var(--ink);cursor:pointer}
+.chk input,.skipl input{width:18px;height:18px;accent-color:var(--load)}
+
+/* Semana navegable */
+.semana-cab{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+.semana-cab h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.semana-cab h2 .pt{font-size:.5em;letter-spacing:0}
+.semana-cab h2 .muted{flex-basis:100%;margin-top:2px}
+.flecha-sem{width:48px;height:48px;border-radius:50%;border:1px solid var(--line2);background:transparent;font-size:24px;line-height:1;transition:background-color .15s,transform .09s}
+.flecha-sem:hover:not(:disabled){background:var(--sunk)}
+.flecha-sem:active:not(:disabled){transform:scale(.92)}
+.flecha-sem:disabled{opacity:.3;cursor:default}
+.acciones-sem{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+
+/* Hojas de marcas y de cierre */
+.marcas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.marca{display:grid;gap:6px;padding:14px;border-radius:16px;background:var(--bg);border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.marca-in{display:flex;align-items:baseline;gap:8px}
+.marca-in input{width:100%;min-width:0;min-height:44px;border:0;background:transparent;color:var(--ink);font:500 30px/1.1 var(--mono);letter-spacing:-.02em;padding:4px 0;border-bottom:1px solid var(--line2)}
+.marca-in input:focus{outline:none;border-bottom-color:var(--load)}
+.marca-in i{font-style:normal;font-size:14px;color:var(--muted);white-space:nowrap}
+.dos-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.dos-campos{grid-template-columns:1fr}}
+.campo select{min-height:48px;border-radius:14px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);font:500 16px var(--f);padding:8px 12px}
+
+/* Medición de salto en Progreso */
+.medir{display:flex;gap:8px;margin-top:6px}
+.medir input{width:110px;min-height:44px;border-radius:999px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);font:500 16px var(--mono);padding:6px 16px}
+.medir input:focus{outline:none;border-color:var(--load)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
