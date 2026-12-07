@@ -16,6 +16,14 @@ Después entrá a http://localhost:8765. Para cortarlo, Ctrl+C.
 
 (Abrir `index.html` con doble clic no alcanza: la app necesita un servidor, aunque sea local.)
 
+## Pruebas
+
+Las pruebas del motor (`js/motor.js`) usan el runner que trae Node, sin instalar nada:
+
+```
+node --test tests/
+```
+
 ## Dónde está publicada
 
 **https://marea-bice.vercel.app**
